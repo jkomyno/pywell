@@ -15,7 +15,7 @@
     "./analysis-worker": "./dist/analysis/worker.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/runtime.py','dist/runtime.py')\""
   },
   "dependencies": {
     "ty_wasm": "0.0.0"
