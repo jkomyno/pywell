@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { initSync } from 'ty_wasm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { createAnalyzer } from '../../src/analysis/index.js'
+import type { Request, Reply } from '../../src/analysis/protocol.js'
 import { TyWorkspace } from '../../src/analysis/workspace.js'
 
 beforeAll(() => {
@@ -46,4 +48,56 @@ describe('Python analysis', () => {
     analyzer.setFiles({})
     expect(analyzer.check(source)[0].severity).toBe('info')
   })
+})
+
+class AnalysisWorker extends EventTarget implements Worker {
+  onmessage = null
+  onerror = null
+  onmessageerror = null
+  stopped = false
+  requests: Request[] = []
+  postMessage(request: Request): void {
+    this.requests.push(structuredClone(request))
+  }
+  terminate(): void {
+    this.stopped = true
+  }
+  send(data: Reply): void {
+    this.dispatchEvent(new MessageEvent('message', { data }))
+  }
+}
+
+it('correlates concurrent queries, recovers from startup errors and closes pending checks', async () => {
+  const workers: AnalysisWorker[] = []
+  const analyzer = createAnalyzer({
+    createWorker() {
+      const worker = new AnalysisWorker()
+      workers.push(worker)
+      return worker
+    },
+  })
+  expect(workers).toHaveLength(0)
+  const check = analyzer.check('x = 1')
+  const hover = analyzer.hover('x = 2', 0)
+  const first = workers[0]
+  first.send({ id: first.requests[1].id, type: 'hover', result: 'Literal[2]' })
+  first.send({ id: first.requests[0].id, type: 'check', diagnostics: [] })
+  expect(await hover).toBe('Literal[2]')
+  expect(await check).toEqual([])
+  const files = { 'pkg.pyi': 'x: int' }
+  const change = analyzer.setFiles(files)
+  files['pkg.pyi'] = 'x: float'
+  first.send({ id: first.requests[2].id, type: 'files' })
+  await change
+  const failing = analyzer.check('import pkg')
+  const pending = analyzer.hover('import pkg', 7)
+  first.send({ id: first.requests[3].id, type: 'error', fatal: true, message: 'engine stopped' })
+  await expect(failing).rejects.toThrow('engine stopped')
+  await expect(pending).rejects.toThrow('engine stopped')
+  expect(first.stopped).toBe(true)
+  const retry = analyzer.check('import pkg')
+  expect(workers[1].requests[0].init?.files).toEqual({ 'pkg.pyi': 'x: int' })
+  analyzer.close()
+  await expect(retry).rejects.toThrow('closed')
+  await expect(analyzer.check('pass')).rejects.toThrow('closed')
 })
