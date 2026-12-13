@@ -1,0 +1,13 @@
+name: Setup (mise)
+description: Install the pinned toolchain and workspace dependencies
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      with:
+        version: 2026.11.8
+    - name: Install dependencies
+      shell: bash
+      run: |
+        test "pnpm@$(pnpm --version)" = "$(node --print "require('./package.json').packageManager")"
+        pnpm install --frozen-lockfile

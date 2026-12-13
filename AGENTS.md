@@ -11,3 +11,5 @@ Keep unit tests deterministic in `__tests__/unit`. Run `pnpm lint:ci`, `pnpm typ
 When changing `scripts/dev-runtime.ts`, verify `pnpm dev` with cached and uncached wheels. The dev server serves the installed interpreter and optional `.cache/wheels/` files. Production uses the pinned CDN or `VITE_PYWELL_INDEX_URL`.
 
 Run `pnpm measure:runtime` after changing the default package index or import loading. It checks for eager downloads and reports cumulative resource sizes in Chrome.
+
+Only `packages/pywell` is publishable. Keep the root README short, the npm API guide in `packages/pywell/README.md`, recipes in `docs/recipes/` and release instructions in `docs/RELEASING.md`. Use `pnpm release:verify` for release checks. It includes `pnpm check:exports` and a clean packed-consumer test. Keep release verification separate from the job that can publish.
