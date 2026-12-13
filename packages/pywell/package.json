@@ -1,7 +1,7 @@
 {
   "private": false,
   "name": "pywell",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "Run Python 3.14 in the browser with type inference, on-demand packages and hard timeouts",
   "keywords": [
     "python",

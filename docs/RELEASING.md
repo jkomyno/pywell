@@ -9,7 +9,7 @@ Use a clean checkout of the commit you plan to release. Install the pinned tools
 ```sh
 pnpm release:verify
 pnpm -C packages/pywell pack --pack-destination ../..
-npm publish ./pywell-0.0.2.tgz --access public --dry-run
+npm publish ./pywell-0.0.1.tgz --access public --dry-run
 ```
 
 Substitute the version from `packages/pywell/package.json`. The verification script runs lint, type checks, unit tests, a clean SDK build, publint, ESM export validation, a production playground build and Chrome tests. It also installs a tarball in an isolated Vite app and runs Python and type inference. Review the dry run for the package name, version and contents. The tarball includes the worker modules, declarations and Python helper. Pyodide and wheels load separately.
@@ -17,8 +17,8 @@ Substitute the version from `packages/pywell/package.json`. The verification scr
 ## First publish
 
 1. Confirm the name is still available, check the npm account with `npm whoami`, and review the GitHub CI run for the exact commit. Remove the pre-release notices from the READMEs when preparing the first public version.
-2. Once approved, publish the reviewed tarball with `npm publish ./pywell-0.0.2.tgz --access public` using an authenticated npm CLI. Complete the npm authentication prompt.
-3. Verify `npm view pywell@latest version dist.integrity repository` against the candidate. Tag that commit as `pywell@0.0.2`, push the tag and create its GitHub release. Use the actual version throughout.
+2. Once approved, publish the reviewed tarball with `npm publish ./pywell-0.0.1.tgz --access public` using an authenticated npm CLI. Complete the npm authentication prompt.
+3. Verify `npm view pywell@latest version dist.integrity repository` against the candidate. Tag that commit as `pywell@0.0.1`, push the tag and create its GitHub release. Use the actual version throughout.
 
 ## Trusted publishing
 
