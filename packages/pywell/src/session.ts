@@ -1,4 +1,4 @@
-import type { Reply, Request } from './protocol.js'
+import type { EnvironmentLock, Reply, Request } from './protocol.js'
 
 export interface PythonSessionOptions {
   /** Deadline per operation from dispatch, including runtime and package downloads. Defaults to 120 seconds. */
@@ -26,6 +26,10 @@ export interface PythonSession {
   prepare(): Promise<void>
   run(source: string): Promise<void>
   install(requirements: readonly string[]): Promise<void>
+  /** Check `requires-python` and install `[project].dependencies` from the text of a pyproject.toml file. */
+  installProject(pyproject: string): Promise<void>
+  /** Give later runs an empty `__main__` namespace. Loaded modules and packages stay. Queued like other jobs. */
+  clearGlobals(): Promise<void>
   /** Stop the worker and reject pending jobs. The next job gets a clean interpreter. */
   reset(): void
   /** Stop the worker and permanently reject further jobs. */
@@ -44,13 +48,18 @@ function defaultWorker(): Worker {
 
 /** Runs and installs share one interpreter and execute in submission order. */
 export function createPythonSession(options: PythonSessionOptions = {}): PythonSession {
+  return startSession(options)
+}
+
+/** Internal. With a lock, each interpreter verifies and loads those packages instead of `preload`. */
+export function startSession(options: PythonSessionOptions, lock?: EnvironmentLock): PythonSession {
   const { timeoutMs = 120_000, createWorker = defaultWorker, indexURL, torchURL } = options
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new RangeError('timeoutMs must be an integer between 1 and 2147483647')
   }
 
   // Copy the caller's list. Every replacement interpreter must load the same packages.
-  const shared = { indexURL, torchURL, preload: options.preload && [...options.preload] }
+  const shared = { indexURL, torchURL, lock, preload: options.preload && [...options.preload] }
   let closed = false
   let nextId = 1
   let worker: Worker | undefined
@@ -133,6 +142,8 @@ export function createPythonSession(options: PythonSessionOptions = {}): PythonS
     prepare: () => submit({ type: 'prepare', id: nextId++, ...shared }),
     run: (source) => submit({ type: 'run', id: nextId++, ...shared, source }),
     install: (requirements) => submit({ type: 'install', id: nextId++, ...shared, requirements: [...requirements] }),
+    installProject: (pyproject) => submit({ type: 'project', id: nextId++, ...shared, pyproject }),
+    clearGlobals: () => submit({ type: 'clear', id: nextId++, ...shared }),
     reset() {
       stop(new DOMException('Python session was reset', 'AbortError'))
     },

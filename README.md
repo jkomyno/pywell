@@ -20,14 +20,14 @@ Pywell runs CPython 3.14.2 through [Pyodide 314.0.2](https://cdn.jsdelivr.net/py
 
 ## Verify a change
 
-| Command             | What it covers                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| `pnpm lint:ci`      | Formatting and JavaScript lint                                                              |
-| `pnpm typecheck`    | SDK declarations, playground, scripts and tests                                             |
-| `pnpm test`         | Offline unit tests, including ty Wasm and Python metadata parsing                           |
-| `pnpm build`        | SDK and production playground                                                               |
-| `pnpm test:browser` | Real Chrome, inferred types, package installation, plots, training, termination and restart |
-| `pnpm test:pack`    | Tarball install, TypeScript and a fresh Vite consumer in Chrome                             |
+| Command             | What it covers                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm lint:ci`      | Formatting and JavaScript lint                                                          |
+| `pnpm typecheck`    | SDK declarations, playground, scripts and tests                                         |
+| `pnpm test`         | Offline unit tests, including ty Wasm and Python metadata parsing                       |
+| `pnpm build`        | SDK and production playground                                                           |
+| `pnpm test:browser` | Real Chrome, inferred types, packages, plots, training, restart and locked environments |
+| `pnpm test:pack`    | Tarball install, TypeScript and a fresh Vite consumer in Chrome                         |
 
 The last two commands need Chrome or Chromium and network access. The workspaces share esmwell's tool versions and formatting conventions. This repository has its own history.
 

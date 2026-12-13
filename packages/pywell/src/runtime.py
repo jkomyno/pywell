@@ -1,10 +1,12 @@
 """Helpers evaluated once in a private namespace in the execution worker."""
 
+import gc
 import io
 import json
 import re
 import sys
 import tomllib
+import types
 
 # PEP 723 uses a full line for each delimiter. The spec permits other block types.
 _BLOCK = re.compile(
@@ -13,19 +15,37 @@ _BLOCK = re.compile(
 )
 
 
+def fresh_main():
+    """Replace __main__ itself, because pickle and typing look up user classes through sys.modules."""
+    main = sys.modules["__main__"] = types.ModuleType("__main__")
+    return main.__dict__
+
+
+def check_requirements(table):
+    requirements = table.get("dependencies", [])
+    if not isinstance(requirements, list) or not all(isinstance(r, str) and r.strip() for r in requirements):
+        raise ValueError("dependencies must be a list of nonempty package requirements")
+    if "requires-python" in table and not isinstance(table["requires-python"], str):
+        raise ValueError("requires-python must be a version specifier string")
+    return table
+
+
+def project(source):
+    table = tomllib.loads(source).get("project")
+    if not isinstance(table, dict):
+        raise ValueError("pyproject.toml must contain a [project] table")
+    if "dependencies" in table.get("dynamic", []):
+        raise ValueError("Dynamic project dependencies require a build and are unsupported")
+    return check_requirements(table)
+
+
 def metadata(source):
     blocks = [m for m in _BLOCK.finditer(source.replace("\r\n", "\n")) if m["type"] == "script"]
     if not blocks:
         return {}
     if len(blocks) > 1:
         raise ValueError("Only one inline script metadata block is allowed")
-    script = tomllib.loads("\n".join(line[2:] for line in blocks[0]["body"].splitlines()))
-    requirements = script.get("dependencies", [])
-    if not isinstance(requirements, list) or not all(isinstance(r, str) and r.strip() for r in requirements):
-        raise ValueError("dependencies must be a list of nonempty package requirements")
-    if "requires-python" in script and not isinstance(script["requires-python"], str):
-        raise ValueError("requires-python must be a version specifier string")
-    return script
+    return check_requirements(tomllib.loads("\n".join(line[2:] for line in blocks[0]["body"].splitlines())))
 
 
 async def install(requirements, python, load):
@@ -48,6 +68,11 @@ async def prepare(source, requirements_json, load):
     await install(
         script.get("dependencies", json.loads(requirements_json)), script.get("requires-python"), load
     )
+
+
+async def prepare_project(source, load):
+    table = project(source)
+    await install(table.get("dependencies", []), table.get("requires-python"), load)
 
 
 def configure_plotting(emit):

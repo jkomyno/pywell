@@ -1,22 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createPythonSession } from '../../src/index.js'
-import type { Reply, Request } from '../../src/protocol.js'
-
-class TestWorker extends EventTarget implements Worker {
-  onmessage = null
-  onerror = null
-  onmessageerror = null
-  terminate = vi.fn()
-  requests: Request[] = []
-
-  postMessage(request: Request): void {
-    this.requests.push(request)
-  }
-
-  send(reply: Reply): void {
-    this.dispatchEvent(new MessageEvent('message', { data: reply }))
-  }
-}
+import { TestWorker } from './test-worker.js'
 
 describe('createPythonSession', () => {
   it('creates one worker lazily and serializes installs and runs with their original inputs', async () => {
@@ -70,6 +54,21 @@ describe('createPythonSession', () => {
     await next
     session.close()
     await expect(session.prepare()).rejects.toThrow(/closed/)
+  })
+
+  it('queues project installs and namespace resets on the same worker', async () => {
+    const worker = new TestWorker()
+    const session = createPythonSession({ createWorker: () => worker })
+    const pyproject = '[project]\ndependencies = ["humanize==4.12.3"]'
+    const jobs = [session.run('x = 1'), session.clearGlobals(), session.installProject(pyproject)]
+    for (const [index, job] of jobs.entries()) {
+      expect(worker.requests).toHaveLength(index + 1)
+      worker.send({ id: worker.requests[index].id, type: 'done' })
+      await job
+    }
+    expect(worker.requests).toMatchObject([{ type: 'run' }, { type: 'clear' }, { type: 'project', pyproject }])
+    expect(worker.terminate).not.toHaveBeenCalled()
+    session.close()
   })
 
   it('times out a stalled preparation and discards the jobs behind it', async () => {

@@ -1,4 +1,6 @@
 import importlib.util
+import pickle
+import sys
 import unittest
 from importlib.metadata import PackagePath
 from pathlib import Path
@@ -39,6 +41,34 @@ print('test')"""
                 runtime.metadata(f"# /// script\n# dependencies = {data}\n# ///")
         with self.assertRaises(ValueError):
             runtime.metadata("# /// script\n# ///\n" * 2)
+
+    def test_project(self):
+        table = runtime.project('[project]\nname = "demo"\nrequires-python = ">=3.14"\ndependencies = ["numpy==2.4.3"]')
+        self.assertEqual(table["dependencies"], ["numpy==2.4.3"])
+        self.assertEqual(runtime.project('[project]\nname = "demo"'), {"name": "demo"})
+        for source in [
+            "",
+            "project = 1",
+            "[project",
+            '[project]\ndependencies = "numpy"',
+            '[project]\ndynamic = ["dependencies"]',
+        ]:
+            with self.assertRaises(ValueError):
+                runtime.project(source)
+
+
+class Namespace(unittest.TestCase):
+    def test_fresh_main(self):
+        with patch.dict(sys.modules):
+            first = runtime.fresh_main()
+            exec("class Item: pass\nvalue = 1\ndef read(): return value", first)
+            self.assertIs(type(pickle.loads(pickle.dumps(first["Item"]()))), first["Item"])
+            second = runtime.fresh_main()
+            self.assertEqual(second["__name__"], "__main__")
+            self.assertNotIn("value", second)
+            self.assertIs(sys.modules["__main__"].__dict__, second)
+            # Callbacks kept by a library must survive the reset.
+            self.assertEqual(first["read"](), 1)
 
 
 class EditorFiles(unittest.TestCase):

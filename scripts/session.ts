@@ -16,7 +16,8 @@ export function serve() {
       if (path === '/')
         return new Response(
           `<script type="module">
-    import {createPythonSession} from './index.js'
+    import {createEnvironment,createPythonSession} from './index.js'
+    window.createEnvironment=createEnvironment
     window.output=''
     window.start=options=>{
       window.session?.close()
@@ -37,7 +38,7 @@ export async function call(view: Bun.WebView, operation: string, timeoutMs = 130
   await view.evaluate(`(() => {
     window.output = ''
     window.result = null
-    const start = performance.now()
+    const start = performance.now();
     ${operation}.then(()=>window.result={elapsed:performance.now()-start},error=>window.result={error:String(error)})
   })()`)
   const end = Date.now() + timeoutMs

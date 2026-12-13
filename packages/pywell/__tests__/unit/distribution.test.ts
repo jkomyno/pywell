@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import type { Lockfile } from 'pyodide'
-import { distributionURL, pinnedPackages, withTorch } from '../../src/distribution.js'
+import { readFile } from 'node:fs/promises'
+import {
+  distributionURL,
+  pinnedPackages,
+  resolveEnvironment,
+  verifyEnvironment,
+  withTorch,
+} from '../../src/distribution.js'
 
 const lock: Lockfile = {
   info: { abi_version: '2026_0', python: '3.14.0', version: '314.0.2', platform: 'emscripten_5_0_3', arch: 'wasm32' },
@@ -47,6 +54,13 @@ describe('runtime distribution', () => {
     for (const name of ['missing', 'constructor', 'https://example.org/torch-2.13.0-py3-none-any.whl']) {
       expect(() => pinnedPackages(index, [name])).toThrow('not in the package index')
     }
+  })
+  it("locks and replays the documented pins against Pyodide's own index", async () => {
+    const path = new URL('../../node_modules/pyodide/pyodide-lock.json', import.meta.url)
+    const index = withTorch(JSON.parse(await readFile(path, 'utf8')))
+    const locked = resolveEnvironment(index, { numpy: '2.4.3', torch: '2.13.0+pyodide314.0.2.r7' })
+    expect(locked.packages.map(({ name }) => name)).toEqual(['mpmath', 'numpy', 'sympy', 'torch', 'typing-extensions'])
+    expect(verifyEnvironment(index, JSON.parse(JSON.stringify(locked)))).toEqual(locked)
   })
   it('rejects incompatible mirrors even when they already supply Torch', () => {
     for (const info of [{ abi_version: '2026_5' }, { python: '3.13.2' }]) {

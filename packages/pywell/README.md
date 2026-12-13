@@ -43,6 +43,33 @@ await python.run('import torch\nprint(torch.ones(2).sum())')
 
 Mirrors and SHA-256 checks apply as usual. Unknown names, wheel URLs and failed downloads reject the operation that started Python. The next operation tries again. Use `install` for other packages.
 
+## Reuse a warm interpreter
+
+`clearGlobals()` gives later runs an empty `__main__` namespace. It waits its turn in the queue. Installed packages and loaded modules stay, so importing Torch again is immediate. Changes to module state, files, environment variables and background tasks also stay. Use `reset()` for a clean interpreter.
+
+## Reproduce an environment
+
+```ts
+import { createEnvironment } from 'pywell'
+
+const env = createEnvironment({
+  dependencies: { numpy: '2.4.3', torch: '2.13.0+pyodide314.0.2.r7' },
+})
+const lock = await env.lock() // JSON-safe, so you can store it
+await env.prepare()
+
+const first = await env.createSession({ onOutput: ({ text }) => console.log(text) })
+const second = await env.createSession()
+```
+
+Pins must match the versions in the package index exactly. `lock()` records every direct and transitive package with its version and SHA-256, in a stable order.
+
+`prepare()` starts one session and loads all locked packages. The first `createSession()` call returns it. Later sessions start on first use, each with its own worker and the same packages. Close each session yourself. `env.close()` closes a prepared session that nobody claimed.
+
+Pass a stored lock to `createEnvironment({ lock })` to replay it. Every new interpreter compares all records with the index and checks the SHA-256 of each download before it runs your code. Any difference rejects the operation.
+
+The lock covers only the listed index packages. It does not record the Pyodide runtime files, packages added through `install`, `installProject` or inline metadata, or other index packages loaded for an import.
+
 ## Load dependencies
 
 Pywell discovers imports from the selected Pyodide package index. Declare additional dependencies explicitly with `install` or [inline script metadata](https://packaging.python.org/en/latest/specifications/inline-script-metadata/).
@@ -56,6 +83,8 @@ Pywell discovers imports from the selected Pyodide package index. Declare additi
 import humanize
 print(humanize.naturalsize(1048576, binary=True))
 ```
+
+For a project, pass the text of its `pyproject.toml` to `installProject`. It checks `requires-python` and installs `[project].dependencies`. It ignores optional dependencies, dependency groups and tool tables, and rejects dynamic dependencies.
 
 [Micropip](https://micropip.pyodide.org/) resolves requirements in the active interpreter. Use pure Python wheels or native wheels built for that interpreter's WebAssembly ABI. Linux wheels, native builds from source, and uv lockfiles are unsupported. Reset before changing an already loaded version. Installing a package can execute third-party code.
 

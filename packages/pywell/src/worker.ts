@@ -1,7 +1,6 @@
-import type { Lockfile } from 'pyodide'
 import type { PyDict, PyProxy } from 'pyodide/ffi'
 import { createOutput } from './output.js'
-import { distributionURL, pinnedPackages, pythonVersion, withTorch } from './distribution.js'
+import { distributionURL, get, loadIndex, pinnedPackages, pythonVersion, verifyEnvironment } from './distribution.js'
 import type { Reply, Request } from './protocol.js'
 
 const worker: DedicatedWorkerGlobalScope = self as unknown as DedicatedWorkerGlobalScope
@@ -16,26 +15,19 @@ function status(message: string) {
   send({ id, type: 'status', message })
 }
 
-async function get(url: URL) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Cannot load ${url.pathname} (HTTP ${response.status})`)
-  return response
-}
-
 async function boot(request: Request) {
   const indexURL = distributionURL(request.indexURL, worker.location.href)
   status(`Loading Python ${pythonVersion}…`)
-  const lockFileContents = get(new URL('pyodide-lock.json', indexURL)).then(async (response) => {
-    const lock: Lockfile = await response.json()
-    return withTorch(lock, request.torchURL && new URL(request.torchURL, worker.location.href).href)
-  })
+  const torchURL = request.torchURL && new URL(request.torchURL, worker.location.href).href
   const loader = new URL('pyodide.mjs', indexURL).href
   const [{ loadPyodide }, helper, lock] = await Promise.all([
     import(/* @vite-ignore */ loader) as Promise<typeof import('pyodide')>,
     get(new URL('./runtime.py', import.meta.url)).then((r) => r.text()),
-    lockFileContents,
+    loadIndex(indexURL, torchURL),
   ])
-  const packages = pinnedPackages(lock, request.preload ?? [])
+  // Pyodide checks downloads against this index, so it must still carry the digests from the environment's lock.
+  const names = request.lock && verifyEnvironment(lock, request.lock).packages.map(({ name }) => name)
+  const packages = pinnedPackages(lock, names ?? request.preload ?? [])
   const py = await loadPyodide({
     indexURL,
     packageBaseUrl: indexURL,
@@ -56,7 +48,8 @@ async function boot(request: Request) {
     send({ id, type: 'figure', png })
   })
   py.runPython(helper, { globals })
-  return { py, globals, indexed: new Set<string>() }
+  const main: PyDict = py.runPython('fresh_main()', { globals })
+  return { py, globals, main, indexed: new Set<string>() }
 }
 
 function publishTypes({ py, globals, indexed }: Awaited<ReturnType<typeof boot>>) {
@@ -75,6 +68,19 @@ async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request
   const write = createOutput((stream, text) => send({ id, type: 'output', stream, text }), 4 * 1024 * 1024, 8192)
   py.setStdout({ write: (bytes) => write('stdout', bytes) })
   py.setStderr({ write: (bytes) => write('stderr', bytes) })
+  if (request.type === 'clear') {
+    const previous = state.main
+    state.main = py.runPython('fresh_main()', { globals })
+    previous.destroy()
+    // Functions and classes form cycles with their namespace, which can hold large arrays.
+    py.runPython('gc.collect()', { globals })
+    return
+  }
+  if (request.type === 'project') {
+    status('Resolving dependencies…')
+    globals.set('source', request.pyproject)
+    await py.runPythonAsync('await prepare_project(source, load)', { globals })
+  }
   const source = request.type === 'run' ? request.source : ''
   const requirements = request.type === 'install' ? request.requirements : []
   if (request.type === 'install' && (!requirements.length || requirements.some((item) => !item.trim()))) {
@@ -104,7 +110,7 @@ async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request
   if (py.loadedPackages.matplotlib) py.runPython('configure_plotting(emit)', { globals })
   status('Running Python…')
   try {
-    const value: unknown = await py.runPythonAsync(source, { filename: 'main.py' })
+    const value: unknown = await py.runPythonAsync(source, { filename: 'main.py', globals: state.main })
     if (value instanceof py.ffi.PyProxy) value.destroy()
     py.runPython('render_figures(emit)', { globals })
   } catch (error) {
