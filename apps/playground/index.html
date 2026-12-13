@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Edit Python, check types and run programs in a browser worker." />
+    <title>pywell · Python playground</title>
+    <link rel="icon" type="image/svg+xml" href="./src/mark.svg" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="./src/mark.svg" width="32" height="32" alt="" />pywell</h1>
+      <span class="subtitle">Python playground</span>
+      <div class="actions">
+        <select id="python" aria-label="Python version" title="Changing Python resets the session">
+          <option value="3.14">Python 3.14</option>
+          <option value="3.15">Python 3.15 preview</option>
+        </select>
+        <button id="reset" title="Clear variables and packages, keeping your code">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
+          <span>Reset<span class="wide"> session</span></span>
+        </button>
+        <button id="run" class="primary" aria-keyshortcuts="Meta+Enter Control+Enter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8Z" /></svg>
+          <span id="run-label">Run</span>
+          <kbd aria-hidden="true" id="run-key">Ctrl ↵</kbd>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="source" aria-labelledby="source-label">
+        <div class="pane-head">
+          <h2 id="source-label">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16" /></svg>
+            main.py
+          </h2>
+          <label for="example">Example</label>
+          <select id="example" aria-label="Example"></select>
+        </div>
+        <div id="editor"></div>
+        <div class="rail">
+          <button id="checks" class="quiet" aria-live="polite" disabled>Checking types…</button>
+          <button id="inspect" class="quiet" title="Inspect type at cursor">
+            Inspect type <kbd id="inspect-key">Ctrl Shift H</kbd>
+          </button>
+          <span id="position"></span>
+        </div>
+      </section>
+
+      <section class="results" aria-labelledby="output-label">
+        <div class="pane-head">
+          <h2 id="output-label">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l6 6-6 6M12 18h8" /></svg>
+            Output
+          </h2>
+          <span id="status" role="status">Idle</span>
+          <button id="clear" class="quiet" title="Clear output">Clear</button>
+        </div>
+        <div id="output" role="log" aria-label="Python output" tabindex="0"></div>
+
+        <form id="packages">
+          <label for="requirement">Install a package</label>
+          <div class="install-row">
+            <input
+              id="requirement"
+              type="text"
+              required
+              pattern=".*\S.*"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="none"
+              placeholder="humanize==4.12.3"
+              aria-describedby="package-hint"
+            />
+            <button id="install" type="submit">Install</button>
+          </div>
+          <p id="package-hint">Packages stay in this session until you reset it.</p>
+        </form>
+      </section>
+    </main>
+    <noscript>Enable JavaScript to open the Python playground.</noscript>
+  </body>
+</html>

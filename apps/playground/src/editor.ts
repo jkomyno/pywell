@@ -58,6 +58,10 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
         const diagnostics = await analyzer.check(view.state.doc.toString())
         if (revision !== request) return
         view.dispatch(setDiagnostics(view.state, diagnostics))
+        checks.toggleAttribute(
+          'data-error',
+          diagnostics.some((diagnostic) => diagnostic.severity === 'error'),
+        )
         const count = diagnostics.length
         if (count) {
           status(`${count} diagnostic${count === 1 ? '' : 's'}`, 'issues', 'Show diagnostics')
@@ -115,6 +119,7 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     history(),
     drawSelection(),
     lineNumbers(),
+    EditorView.lineWrapping,
     highlightActiveLine(),
     highlightSelectionMatches(),
     indentOnInput(),
