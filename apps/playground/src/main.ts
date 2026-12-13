@@ -76,7 +76,7 @@ function append(text: string, stream: 'stdout' | 'stderr') {
 }
 
 const session = createPythonSession({
-  indexURL: import.meta.env.VITE_PYWELL_INDEX_URL,
+  indexURL: import.meta.env.VITE_PYWELL_INDEX_URL ?? (import.meta.env.DEV ? '/__python/' : undefined),
   onOutput: ({ stream, text }) => append(text, stream),
   onStatus: (message) => report(message, 'busy'),
   onFiles(incoming) {

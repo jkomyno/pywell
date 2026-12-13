@@ -12,6 +12,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+In development, Vite serves Python from the installed Pyodide package. It also serves pinned wheels it finds in `.cache/wheels/` at startup. Pyodide checks each wheel's digest. The rest load from their original hosts. To warm this cache from a [mirror](#host-the-runtime-yourself), copy its `.whl` files into `.cache/wheels/` and restart Vite.
+
 Open the local URL that Vite prints. The type checker starts when you first hover over, focus or check the editor, or switch examples. Hover over `temperatures` to see its inferred type. Select **Type error** and open the diagnostic to see its quick fixes. Completions appear as you type and can add imports. Typing a call shows its signature, which Ctrl/⌘ Shift Space also opens. F12 jumps to a definition in `main.py` or previews one from a library. Select **Inline dependencies** and run the example to install a pinned wheel and recheck its imports. NumPy, Matplotlib and Torch have [preview types](packages/pywell/README.md#preview-types-before-installation) before you run anything. Diagnostics for other well-known missing packages offer to install the pinned version. Reset the session to clear packages and Python globals.
 
 ### Visual autograd

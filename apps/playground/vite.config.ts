@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, defineConfig, type Plugin } from 'vite'
+import { servePython } from '../../scripts/dev-runtime.js'
 import type { OfflineOptions } from 'pywell/service-worker'
 
 /** Compile the service worker with a list of the files that this build emitted. */
@@ -47,7 +48,7 @@ function offline(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [offline()],
+  plugins: [offline(), { name: 'local-python', configureServer: servePython }],
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['pywell', 'ty_wasm'] },
 })

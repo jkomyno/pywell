@@ -8,4 +8,6 @@ Keep unit tests deterministic in `__tests__/unit`. Run `pnpm lint:ci`, `pnpm typ
 
 `pnpm test:browser` ends with the offline check. After changing only the service worker or its build step, run `pnpm build && bun scripts/offline.ts`. After changing `scripts/mirror.ts`, the Pyodide version or the Torch pin, run `pnpm mirror dist/mirror numpy torch` twice. The second run must print the same path without downloading. Then run Python in Chrome with that directory as `indexURL`. Never commit a mirror.
 
+When changing `scripts/dev-runtime.ts`, verify `pnpm dev` with cached and uncached wheels. The dev server serves the installed interpreter and optional `.cache/wheels/` files. Production uses the pinned CDN or `VITE_PYWELL_INDEX_URL`.
+
 Run `pnpm measure:runtime` after changing the default package index or import loading. It checks for eager downloads and reports cumulative resource sizes in Chrome.
