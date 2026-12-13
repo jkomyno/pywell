@@ -1,0 +1,71 @@
+# pywell
+
+Run Python in a persistent browser worker. A separate optional worker uses [ty](https://github.com/astral-sh/ty) for live diagnostics and type inference.
+
+## Run Python
+
+```ts
+import { createPythonSession } from 'pywell'
+
+const python = createPythonSession({
+  onOutput: ({ stream, text }) => console.log(stream, text),
+  onStatus: (message) => console.log(message),
+  onFigure: (png) => console.log(png.length, 'PNG bytes'),
+})
+
+try {
+  await python.run('import numpy as np\nx = np.arange(5)')
+  await python.run('print(x.sum())')
+  await python.install(['humanize==4.12.3'])
+  await python.run('import humanize\nprint(humanize.intword(2500000))')
+} finally {
+  python.close()
+}
+```
+
+Use a bundler that emits module workers. With Vite, set `worker.format` to `'es'` and exclude `pywell` and `ty_wasm` from `optimizeDeps`. Hosts can also supply `createWorker` factories. Import `pywell/worker` and `pywell/analysis-worker` inside the corresponding dedicated entry files.
+
+The first operation starts Python. Calls run in submission order. `run` supports top-level await and resolves after the script and figure callbacks complete. Use `print` for text. The worker sends PNGs on `plt.show()` and renders any remaining figures on success. A Python exception rejects that operation. Changes already made to globals and installed packages can persist.
+
+`reset()` terminates the interpreter and rejects pending calls. The next operation starts clean. A timeout or worker crash also discards the queue. `close()` permanently ends the session. The default `timeoutMs` is 120000 per dispatched operation, including downloads. Output is limited to 4 MiB or 8192 writes per operation, whichever comes first.
+
+## Load dependencies
+
+Pywell discovers imports from the selected Pyodide package index. Declare additional dependencies explicitly with `install` or [inline script metadata](https://packaging.python.org/en/latest/specifications/inline-script-metadata/).
+
+```python
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["humanize==4.12.3"]
+# ///
+
+import humanize
+print(humanize.naturalsize(1048576, binary=True))
+```
+
+[Micropip](https://micropip.pyodide.org/) resolves requirements in the active interpreter. Use pure Python wheels or native wheels built for that interpreter's WebAssembly ABI. Linux wheels, native builds from source, and uv lockfiles are unsupported. Reset before changing an already loaded version. Installing a package can execute third-party code.
+
+The default `python: '3.14'` supports the experimental CPU build of Torch 2.13, NumPy and Matplotlib. Use `python: '3.15'` for a Pyodide preview with NumPy and a smaller package index. Torch and Matplotlib require 3.14. The interpreter and wheels download on demand. To self-host, set `indexURL` to a matching Pyodide directory and `torchURL` to a mirror of the pinned Torch wheel. Use absolute or root-relative URLs.
+
+## Check types in an editor
+
+```ts
+import { createAnalyzer } from 'pywell/analysis'
+
+const analyzer = createAnalyzer()
+try {
+  const code = 'values = [1, 2, 3]'
+  console.log(await analyzer.hover(code, 0)) // list[int]
+  console.log(await analyzer.check('count: int = "wrong"'))
+} finally {
+  analyzer.close()
+}
+```
+
+Offsets and diagnostic ranges use UTF-16 code units. Pass the same `python` version to both workers. Use `files` or `setFiles` for a map of import-relative paths to Python source or stubs, such as `demo/__init__.pyi`. Each `setFiles` replaces the previous map. Merge incremental `onFiles` events from the Python session and clear the map when the interpreter resets.
+
+Type acquisition reads installed stubs and typed sources. Each update is limited to 256 files and 3 MB. Large libraries can have incomplete types. Unresolved imports appear as information. The checker uses the unofficial `ty_wasm@0.0.0` build of [Astral's bindings](https://github.com/astral-sh/ruff/tree/258ca11050a1b4dca1cc2ed8698261333404b866/crates/ty_wasm).
+
+## Trust boundary
+
+Run trusted code and packages. A worker keeps the page responsive and allows hard termination. Python can call JavaScript and use browser APIs available to the worker, including network requests. Isolate untrusted submissions on a separate origin without sensitive resources.
