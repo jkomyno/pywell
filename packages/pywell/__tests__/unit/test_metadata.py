@@ -99,6 +99,8 @@ class EditorFiles(unittest.TestCase):
                 "second/__init__.pyi",
                 "untyped/__init__.py",
                 "untyped/_libs/a.pyi",
+                "matplotlib/py.typed",
+                "matplotlib/pyplot.py",
             ]:
                 path = PackagePath(name)
                 path.dist = dist
@@ -109,6 +111,7 @@ class EditorFiles(unittest.TestCase):
                 set(runtime.package_files(["demo"], file_limit=2)),
                 {"demo/__init__.pyi", "second/__init__.pyi"},
             )
+            self.assertIn("matplotlib/pyplot.py", runtime.package_files(["demo"], file_limit=3))
             self.assertNotIn("untyped/_libs/a.pyi", runtime.package_files(["demo"]))
 
 

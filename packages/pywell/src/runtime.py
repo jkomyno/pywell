@@ -137,6 +137,8 @@ def package_files(names, limit=3_000_000, file_limit=256):
         # Torch re-exports its tensor factories from this generated stub. The
         # wheel also contains an identical _VF.pyi under a different name.
         public = str(path) in {
+            "matplotlib/pyplot.py",
+            "matplotlib/pyplot.pyi",
             "torch/_C/_VariableFunctions.pyi",
             "torch/_C/__init__.pyi",
             "torch/_tensor.py",
