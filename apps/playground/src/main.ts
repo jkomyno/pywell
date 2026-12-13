@@ -166,3 +166,8 @@ window.addEventListener('pagehide', (event) => {
   session.close()
   editor.destroy()
 })
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // Offline reruns are optional, so a blocked registration only logs a warning.
+  navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(console.warn)
+}

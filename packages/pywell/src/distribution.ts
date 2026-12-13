@@ -3,7 +3,8 @@ import type { EnvironmentLock } from './protocol.js'
 
 export const pythonVersion = '3.14'
 const defaultIndex = 'https://cdn.jsdelivr.net/pyodide/v314.0.2/full/'
-const torchWheel = 'torch-2.13.0+pyodide314.0.2.r7-cp314-cp314-pyemscripten_2026_0_wasm32.whl'
+export const defaultTorch: string =
+  'https://mmtftr.github.io/pyodide-pytorch/runtime/torch-2.13.0+pyodide314.0.2.r7-cp314-cp314-pyemscripten_2026_0_wasm32.whl'
 
 export function distributionURL(path: string = defaultIndex, base?: string): string {
   return new URL(path.endsWith('/') ? path : path + '/', base).href
@@ -102,7 +103,7 @@ export function withTorch(lock: Lockfile, mirror?: string): Lockfile {
     install_dir: 'site',
     imports: ['torch'],
     depends: ['numpy', 'typing-extensions', 'sympy'],
-    file_name: mirror ?? 'https://mmtftr.github.io/pyodide-pytorch/runtime/' + torchWheel,
+    file_name: mirror ?? defaultTorch,
     sha256: '074e99919ddc271a0e955c90dac57a0aab5569db5bcf3ae0941b75e11b8a5e69',
   }
   return { ...lock, packages: { ...lock.packages, torch } }

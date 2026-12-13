@@ -18,16 +18,18 @@ Open the local URL that Vite prints. The type checker starts when you first hove
 
 Pywell runs CPython 3.14.2 through [Pyodide 314.0.2](https://cdn.jsdelivr.net/pyodide/v314.0.2/full/pyodide-lock.json). NumPy 2.4.3, Matplotlib 3.10.8 and an experimental [PyTorch 2.13.0 CPU wheel](https://github.com/mmtftr/pyodide-pytorch/releases/tag/torch-2.13.0-pyodide-314.0.2-r7) download on demand. The worker registers the wheel and its SHA-256 in the package index. No Linux kernel or CPU emulator is involved.
 
+The production playground registers a service worker that stores these files as you use them. After a run, the same build can reload and run the same imports offline. `pnpm dev` does not register it. Serve `apps/playground/dist` at the root of its origin over HTTPS or localhost, and send `sw.js` with `Cache-Control: no-cache`. The SDK guide covers the [scope and limits](packages/pywell/README.md#rerun-offline).
+
 ## Verify a change
 
-| Command             | What it covers                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm lint:ci`      | Formatting and JavaScript lint                                                          |
-| `pnpm typecheck`    | SDK declarations, playground, scripts and tests                                         |
-| `pnpm test`         | Offline unit tests, including ty Wasm and Python metadata parsing                       |
-| `pnpm build`        | SDK and production playground                                                           |
-| `pnpm test:browser` | Real Chrome, inferred types, packages, plots, training, restart and locked environments |
-| `pnpm test:pack`    | Tarball install, TypeScript and a fresh Vite consumer in Chrome                         |
+| Command             | What it covers                                                                   |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `pnpm lint:ci`      | Formatting and JavaScript lint                                                   |
+| `pnpm typecheck`    | SDK declarations, playground, scripts and tests                                  |
+| `pnpm test`         | Offline unit tests, including ty Wasm and Python metadata parsing                |
+| `pnpm build`        | SDK and production playground                                                    |
+| `pnpm test:browser` | Real Chrome, types, packages, plots, training, restart, locks and offline reruns |
+| `pnpm test:pack`    | Tarball install, TypeScript and a fresh Vite consumer in Chrome                  |
 
 The last two commands need Chrome or Chromium and network access. The workspaces share esmwell's tool versions and formatting conventions. This repository has its own history.
 
