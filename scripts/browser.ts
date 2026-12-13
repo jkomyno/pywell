@@ -45,8 +45,11 @@ try {
     assert.match(output, expect)
   }
   await view.navigate(server.url.href)
-  await wait("document.querySelector('#checks')?.dataset.state==='ready'")
+  await wait("document.querySelector('.cm-content')?.textContent.includes('celsius')")
   await run(/Average: 17\.6°C/)
+  assert.equal(await view.evaluate("document.querySelector('#checks').dataset.state"), 'idle')
+  await view.click('#checks')
+  await wait("document.querySelector('#checks').dataset.state==='ready'")
   await select('example', 'error')
   await wait("document.querySelector('#checks').dataset.state==='issues'")
   await view.click('#checks')
@@ -79,20 +82,43 @@ try {
   await press('F12', 123)
   await wait("document.querySelector('#position').textContent==='Ln 1, Col 10'")
   await edit('print')
+  await wait("Boolean(document.querySelector('.cm-tooltip-autocomplete'))")
   await press('F12', 123)
   await wait("document.querySelector('.definition')?.textContent.includes('stdlib/builtins.pyi')")
+  assert.equal(await view.evaluate("document.querySelector('.cm-tooltip-autocomplete')"), null)
+  const action = (text: string) =>
+    `[...document.querySelectorAll('.cm-panel-lint .cm-diagnosticAction')].find(x=>x.textContent.includes('${text}'))`
+  async function apply(text: string) {
+    await wait("document.querySelector('#checks').dataset.state==='issues'")
+    await view.click('#checks')
+    await wait(`Boolean(${action(text)})`)
+    await evaluate(`${action(text)}.click()`)
+  }
   await edit('print(Decimal(1))')
-  await wait("document.querySelector('#checks').dataset.state==='issues'")
-  await view.click('#checks')
-  const fix =
-    "[...document.querySelectorAll('.cm-diagnosticAction')].find(x=>x.textContent.includes('decimal.Decimal'))"
-  await wait(`Boolean(${fix})`)
-  await evaluate(`${fix}.click()`)
+  await apply('decimal.Decimal')
   await content('from decimal import Decimalprint(Decimal(1))')
   await wait("document.querySelector('#checks').dataset.state==='ready'")
   console.log('Verified completion imports, signature help, definitions and quick fixes')
+  await evaluate("document.getElementById('reset').click()")
+  for (const id of ['plot', 'torch']) {
+    await select('example', id)
+    await wait("document.querySelector('#checks').dataset.state==='ready'")
+  }
+  // Each example retains its own edits. Leave the training draft intact.
+  await select('example', 'error')
+  await edit('import torch\ntorch.ten')
+  await wait("document.querySelector('.cm-tooltip-autocomplete')?.textContent.includes('tensor')")
+  await edit('import networkx\nprint(networkx.__version__)')
+  await apply('Install networkx==3.6.1')
+  await wait("document.querySelector('#output').textContent.includes('Installed networkx==3.6.1')", 130000)
+  await wait(`document.querySelector('#checks').dataset.state!=='checking'&&!${action('Install')}`)
+  await run(/3\.6\.1/)
+  console.log('Verified preview types and an explicit install from a diagnostic')
   await select('example', 'packages')
   await wait("document.querySelector('#checks').dataset.state==='issues'")
+  await view.click('#checks')
+  await wait("document.querySelector('.cm-panel-lint')?.textContent.includes('humanize')")
+  assert.equal(await view.evaluate(`Boolean(${action('Install')})`), false)
   await run(/2\.5 million/)
   await wait("document.querySelector('#checks').dataset.state==='ready'")
   await evaluate("document.getElementById('requirement').value='emoji==2.14.1'")

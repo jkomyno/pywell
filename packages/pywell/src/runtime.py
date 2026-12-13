@@ -112,7 +112,14 @@ def package_files(names, limit=3_000_000, file_limit=256):
         except (PackageNotFoundError, ValueError, OSError):
             continue
         typed = {path.parts[0] for path in entries if path.name == "py.typed"}
+        # Stubs for internal modules alone would turn an untyped package, such as
+        # pandas, into a namespace package without its public names.
+        inits = {str(path) for path in entries if path.stem == "__init__"}
+        roots = {path.parts[0] for path in entries} - typed
+        untyped = {root for root in roots if f"{root}/__init__.py" in inits and f"{root}/__init__.pyi" not in inits}
         for path in entries:
+            if path.parts[0] in untyped:
+                continue
             if path.suffix != ".pyi" and not (path.suffix == ".py" and path.parts[0] in typed):
                 continue
             if path.is_absolute() or ".." in path.parts or {"test", "tests", "testing"} & set(path.parts):

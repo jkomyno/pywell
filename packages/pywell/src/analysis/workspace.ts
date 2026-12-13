@@ -9,6 +9,7 @@ import {
   type Range,
   type TextEdit as TyEdit,
 } from 'ty_wasm'
+import { requirementFor } from './packages.js'
 
 /** Replace a range of the analyzed source. Edits in one list all refer to the original text. */
 export interface TextEdit {
@@ -29,6 +30,8 @@ export interface Diagnostic {
   severity: 'error' | 'warning' | 'info'
   /** Fixes from ty, such as adding an import or an ignore comment. */
   actions: CodeAction[]
+  /** Exact pin from the default package index that provides an unresolved import, for well-known modules only. */
+  requirement?: string
 }
 
 export interface Completion {
@@ -100,18 +103,22 @@ function lineStarts(source: string): number[] {
   return [0, ...Array.from(source.matchAll(/\r\n?|\n/g), (match) => match.index + match[0].length)]
 }
 
+function createWorkspace(): Workspace {
+  return new Workspace(root, PositionEncoding.Utf16, { environment: { 'python-version': pythonVersion } })
+}
+
 export class TyWorkspace {
-  private readonly workspace: Workspace
+  private workspace: Workspace
   private main: FileHandle
   private readonly files = new Map<string, FileHandle>()
   private source = ''
   private lines = [0]
 
-  constructor() {
-    this.workspace = new Workspace(root, PositionEncoding.Utf16, {
-      environment: { 'python-version': pythonVersion },
-    })
+  /** Previews are partial stubs. Installed files for the same package replace them. */
+  constructor(private readonly previews: Record<string, string> = {}) {
+    this.workspace = createWorkspace()
     this.main = this.workspace.openFile(`${root}/main.py`, '')
+    this.setFiles({})
   }
 
   private write(path: string, contents: string, handle?: FileHandle): FileHandle {
@@ -125,13 +132,17 @@ export class TyWorkspace {
   }
 
   setFiles(files: Record<string, string>): void {
-    const entries = Object.entries(files).map(([path, contents]) => [filePath(path), contents] as const)
-    const next = new Map(entries)
-    for (const [path, handle] of this.files) {
-      if (!next.has(path)) {
-        this.workspace.closeFile(handle)
-        this.files.delete(path)
-      }
+    // A package's own modules can expect names that its preview lacks, so its root module replaces the whole preview.
+    const roots = new Set(Object.keys(files).map((path) => /^([^/]+?)(?:\/__init__)?\.pyi?$/.exec(path)?.[1]))
+    const previews = Object.entries(this.previews).filter(([path]) => !roots.has(path.split('/')[0]))
+    const entries = [...previews, ...Object.entries(files)]
+    const next = new Map(entries.map(([path, contents]) => [filePath(path), contents]))
+    // ty keeps the directories of closed files and resolves them as namespace packages without members.
+    if ([...this.files.keys()].some((path) => !next.has(path))) {
+      this.close()
+      this.files.clear()
+      this.workspace = createWorkspace()
+      this.main = this.workspace.openFile(`${root}/main.py`, this.source)
     }
     for (const [path, contents] of next) {
       this.files.set(path, this.write(path, contents, this.files.get(path)))
@@ -177,12 +188,15 @@ export class TyWorkspace {
       })
       diagnostic.free()
       if (id === 'unresolved-import') {
+        // The same ID covers a missing member of a module that does resolve.
+        const module = /^Cannot resolve imported module `([^`]+)`/.exec(message)?.[1]
         return {
           from,
           to,
           severity: 'info',
           message: `${message}. The analyzer needs its Python source or type stubs.`,
           actions,
+          requirement: module && requirementFor(module),
         }
       }
       const severity = level === Severity.Info ? 'info' : level === Severity.Warning ? 'warning' : 'error'

@@ -93,7 +93,13 @@ class EditorFiles(unittest.TestCase):
             self.assertEqual(runtime.package_files(["demo"]), {"demo/a.py": "x: int", "demo/b.pyi": "x: int"})
             self.assertEqual(runtime.package_files(["demo"], file_limit=1), {"demo/b.pyi": "x: int"})
             self.assertEqual(runtime.package_files(["demo"], limit=5), {})
-            for name in ["demo/__init__.py", "demo/__init__.pyi", "second/__init__.pyi"]:
+            for name in [
+                "demo/__init__.py",
+                "demo/__init__.pyi",
+                "second/__init__.pyi",
+                "untyped/__init__.py",
+                "untyped/_libs/a.pyi",
+            ]:
                 path = PackagePath(name)
                 path.dist = dist
                 path.locate().parent.mkdir(parents=True, exist_ok=True)
@@ -103,6 +109,7 @@ class EditorFiles(unittest.TestCase):
                 set(runtime.package_files(["demo"], file_limit=2)),
                 {"demo/__init__.pyi", "second/__init__.pyi"},
             )
+            self.assertNotIn("untyped/_libs/a.pyi", runtime.package_files(["demo"]))
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ export type Query =
 export type Request = Query & {
   id: number
   initialFiles?: Record<string, string>
+  previewStubs?: boolean
 }
 
 export type Reply = { id: number } & (

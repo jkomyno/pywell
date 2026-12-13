@@ -17,6 +17,7 @@ const example = element<HTMLSelectElement>('example')
 const requirement = element<HTMLInputElement>('requirement')
 const install = element<HTMLButtonElement>('install')
 const files = new Map<string, string>()
+const installed = new Set<string>()
 const drafts = new Map(examples.map(({ id, source }) => [id, source]))
 let selected = examples[0].id
 let active: Promise<void> | undefined
@@ -34,6 +35,8 @@ const editor = createEditor({
   position: element('position'),
   source: examples[0].source,
   onRun: () => void execute(),
+  canInstall: (requirement) => !installed.has(requirement),
+  onInstall: (requirement) => void execute(requirement),
 })
 
 function report(message: string, state: 'idle' | 'busy' | 'success' | 'error' = 'idle') {
@@ -70,7 +73,7 @@ const session = createPythonSession({
   onStatus: (message) => report(message, 'busy'),
   onFiles(incoming) {
     for (const [path, source] of Object.entries(incoming)) files.set(path, source)
-    void editor.setFiles(Object.fromEntries(files))
+    editor.setFiles(Object.fromEntries(files))
   },
   onFigure(png) {
     const image = document.createElement('img')
@@ -91,7 +94,8 @@ function setBusy(busy: boolean) {
 
 function clearPackages() {
   files.clear()
-  void editor.setFiles({})
+  installed.clear()
+  editor.setFiles({})
 }
 
 function reset(message: string) {
@@ -115,6 +119,9 @@ async function execute(pkg?: string) {
     if (active !== job) return
     if (pkg) {
       append(`Installed ${pkg}\n`, 'stdout')
+      // Some packages ship no types. Check again to withdraw the offer to install them.
+      installed.add(pkg)
+      editor.setFiles(Object.fromEntries(files))
       if (requirement.value.trim() === pkg) requirement.value = ''
     } else if (!output.hasChildNodes()) {
       append('Finished without output.\n', 'stdout')

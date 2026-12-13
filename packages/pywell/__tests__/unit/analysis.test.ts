@@ -70,6 +70,7 @@ class AnalysisWorker extends EventTarget implements Worker {
 it('correlates concurrent queries, recovers from startup errors and closes pending checks', async () => {
   const workers: AnalysisWorker[] = []
   const analyzer = createAnalyzer({
+    previewStubs: true,
     createWorker() {
       const worker = new AnalysisWorker()
       workers.push(worker)
@@ -90,13 +91,14 @@ it('correlates concurrent queries, recovers from startup errors and closes pendi
   first.send({ id: first.requests[2].id, type: 'files' })
   await change
   const failing = analyzer.check('import pkg')
+  expect(first.requests.map(({ previewStubs }) => previewStubs)).toEqual([true, ...Array(3).fill(undefined)])
   const pending = analyzer.hover('import pkg', 7)
   first.send({ id: first.requests[3].id, type: 'error', fatal: true, message: 'engine stopped' })
   await expect(failing).rejects.toThrow('engine stopped')
   await expect(pending).rejects.toThrow('engine stopped')
   expect(first.stopped).toBe(true)
   const retry = analyzer.check('import pkg')
-  expect(workers[1].requests[0].initialFiles).toEqual({ 'pkg.pyi': 'x: int' })
+  expect(workers[1].requests[0]).toMatchObject({ initialFiles: { 'pkg.pyi': 'x: int' }, previewStubs: true })
   analyzer.close()
   await expect(retry).rejects.toThrow('closed')
   await expect(analyzer.check('pass')).rejects.toThrow('closed')

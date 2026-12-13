@@ -36,13 +36,18 @@ interface EditorOptions {
   position: HTMLElement
   source: string
   onRun(): void
+  canInstall(requirement: string): boolean
+  onInstall(requirement: string): void
 }
 
-export function createEditor({ parent, checks, position, source, onRun }: EditorOptions) {
-  const analyzer = createAnalyzer()
+export function createEditor(options: EditorOptions) {
+  const { parent, checks, position, source, onRun, canInstall, onInstall } = options
+  const analyzer = createAnalyzer({ previewStubs: true })
   const assistance = createAssistance(analyzer)
   let timer = 0
   let revision = 0
+  let awake = false
+  let installed: Record<string, string> = {}
 
   function status(label: string, state: 'checking' | 'ready' | 'issues' | 'failed', title: string) {
     checks.textContent = label
@@ -60,16 +65,28 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
         const { doc } = view.state
         const diagnostics = await analyzer.check(doc.toString())
         if (revision !== request) return
-        const fixable = diagnostics.map(({ actions, ...diagnostic }) => ({
-          ...diagnostic,
-          actions: actions.map(({ title, edits }) => ({
+        const fixable = diagnostics.map(({ actions, requirement, ...diagnostic }) => {
+          const install =
+            requirement && canInstall(requirement)
+              ? [
+                  {
+                    name: `Install ${requirement}`,
+                    apply(target: EditorView) {
+                      if (revision === request && target.state.doc.eq(doc) && canInstall(requirement))
+                        onInstall(requirement)
+                    },
+                  },
+                ]
+              : []
+          const fixes = actions.map(({ title, edits }) => ({
             name: title,
             apply(target: EditorView) {
               // The panel can outlive the checked text until the next check finishes.
               if (target.state.doc.eq(doc)) target.dispatch({ changes: edits, userEvent: 'input.fix' })
             },
-          })),
-        }))
+          }))
+          return { ...diagnostic, actions: [...install, ...fixes] }
+        })
         view.dispatch(setDiagnostics(view.state, fixable))
         checks.toggleAttribute(
           'data-error',
@@ -87,6 +104,26 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
         status('Check failed · Retry', 'failed', String(error))
       }
     }, 250)
+  }
+
+  async function loadFiles() {
+    const request = ++revision
+    clearTimeout(timer)
+    status('Checking types…', 'checking', '')
+    view.dispatch({ effects: closeHoverTooltips })
+    try {
+      await analyzer.setFiles(installed)
+      if (request === revision) queueCheck()
+    } catch (error) {
+      if (request === revision) status('Check failed · Retry', 'failed', String(error))
+    }
+  }
+
+  /** Download and start ty on the first sign of use. */
+  function wake() {
+    if (awake) return
+    awake = true
+    void loadFiles()
   }
 
   const typeInfo = hoverTooltip(
@@ -112,6 +149,7 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
   )
 
   function inspect() {
+    wake()
     view.focus()
     activateHover(view, view.state.selection.main.head, 1, {
       tooltip: typeInfo,
@@ -170,12 +208,14 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     }),
   ]
   const view: EditorView = new EditorView({ parent, doc: source, extensions })
+  // Typing needs focus first, so these also cover key presses.
+  for (const event of ['pointerover', 'focusin']) view.dom.addEventListener(event, wake, { once: true })
   checks.addEventListener('click', () => {
-    if (checks.dataset.state === 'failed') queueCheck()
+    if (!awake) wake()
+    else if (checks.dataset.state === 'failed') void loadFiles()
     else openLintPanel(view)
   })
   updatePosition(view.state)
-  queueCheck()
 
   return {
     inspect,
@@ -184,18 +224,12 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
       assistance.cancel()
       view.setState(EditorState.create({ doc, extensions }))
       updatePosition(view.state)
+      wake()
       queueCheck()
     },
-    async setFiles(files: Record<string, string>) {
-      const request = ++revision
-      clearTimeout(timer)
-      view.dispatch({ effects: closeHoverTooltips })
-      try {
-        await analyzer.setFiles(files)
-        if (request === revision) queueCheck()
-      } catch (error) {
-        if (request === revision) status('Check failed · Retry', 'failed', String(error))
-      }
+    setFiles(files: Record<string, string>) {
+      installed = files
+      if (awake) void loadFiles()
     },
     destroy() {
       revision++

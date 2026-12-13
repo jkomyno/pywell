@@ -4,10 +4,10 @@ import { TyWorkspace } from './workspace.js'
 
 let workspace: Promise<TyWorkspace> | undefined
 
-async function initialize(files: Request['initialFiles']): Promise<TyWorkspace> {
-  await init()
-  const engine = new TyWorkspace()
-  if (files) engine.setFiles(files)
+async function initialize({ initialFiles, previewStubs }: Request): Promise<TyWorkspace> {
+  const [stubs] = await Promise.all([previewStubs ? import('../stubs/index.js') : undefined, init()])
+  const engine = new TyWorkspace(stubs?.previewStubs)
+  if (initialFiles) engine.setFiles(initialFiles)
   return engine
 }
 
@@ -31,7 +31,7 @@ function execute(engine: TyWorkspace, request: Request): Reply {
 }
 
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
-  workspace ??= initialize(data.initialFiles)
+  workspace ??= initialize(data)
   let ready = false
   try {
     const engine = await workspace

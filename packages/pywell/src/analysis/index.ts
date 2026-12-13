@@ -6,6 +6,11 @@ export type { CodeAction, Completion, Definition, Diagnostic, Signature, Signatu
 export interface AnalyzerOptions {
   /** Python sources and stubs keyed by relative import path, e.g. demo/__init__.pyi. */
   files?: Record<string, string>
+  /**
+   * Load partial stubs for NumPy, Matplotlib and Torch, so editors know their types before installation.
+   * Files for an installed package replace its preview. Off by default.
+   */
+  previewStubs?: boolean
   /** Supply a dedicated worker running pywell/analysis-worker. */
   createWorker?: () => Worker
 }
@@ -30,7 +35,8 @@ function defaultWorker(): Worker {
   return new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
 }
 
-export function createAnalyzer({ createWorker = defaultWorker, files }: AnalyzerOptions = {}): Analyzer {
+export function createAnalyzer(options: AnalyzerOptions = {}): Analyzer {
+  const { createWorker = defaultWorker, files, previewStubs } = options
   const pending = new Map<number, (reply: Reply) => void>()
   let worker: Worker | undefined
   let installed = { ...files }
@@ -69,14 +75,14 @@ export function createAnalyzer({ createWorker = defaultWorker, files }: Analyzer
     return new Promise((resolve, reject) => {
       if (closed) throw new Error('Analyzer is closed')
       const id = ++nextId
-      const initialFiles = worker ? undefined : installed
+      const setup = worker ? {} : { initialFiles: installed, previewStubs }
       worker ??= start()
       pending.set(id, (reply) => {
         if (reply.type === 'error') reject(new Error(reply.message))
         else resolve(reply)
       })
       try {
-        worker.postMessage({ id, initialFiles, ...query } satisfies Request)
+        worker.postMessage({ id, ...setup, ...query } satisfies Request)
       } catch (error) {
         stop(String(error))
       }

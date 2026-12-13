@@ -120,6 +120,16 @@ Offsets and ranges use UTF-16 code units. Edits apply to the exact source passed
 
 Type acquisition reads installed stubs and typed sources. Each update is limited to 256 files and 3 MB. Large libraries can have incomplete types. Unresolved imports appear as information. The checker uses the unofficial `ty_wasm@0.0.0` build of [Astral's bindings](https://github.com/astral-sh/ruff/tree/258ca11050a1b4dca1cc2ed8698261333404b866/crates/ty_wasm).
 
+### Preview types before installation
+
+`createAnalyzer({ previewStubs: true })` loads partial stubs for NumPy 2.4.3, Matplotlib 3.10.8 and Torch 2.13.0. Hover, completions and checks then work for these packages before Python starts. The stubs are part of the SDK, so this downloads no wheels. They cover commonly used functions and classes, including `pyplot`, tensors, autograd, `torch.nn` and `torch.optim`. Other names in these packages have type `Any`. Importing a submodule that the stubs leave out still gives an information diagnostic.
+
+When `setFiles` receives an installed package's root module, such as `torch/__init__.py`, its files replace the whole preview of that package. Clearing the files restores the preview.
+
+### Offer to install a missing package
+
+A diagnostic for an unresolved import can carry a `requirement`, such as `scikit-learn==1.8.0` for `sklearn`. Pass it to `python.install([requirement])` when the user asks for it. The analyzer never installs anything. It uses a fixed list of exact import names and versions from the default package index, so a misspelled or unknown module has no `requirement`.
+
 ## Trust boundary
 
 Run trusted code and packages. A worker keeps the page responsive and allows hard termination. Python can call JavaScript and use browser APIs available to the worker, including network requests. Isolate untrusted submissions on a separate origin without sensitive resources.

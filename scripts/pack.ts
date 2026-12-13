@@ -37,14 +37,15 @@ try {
     import {createPythonSession} from 'pywell'
 
     async function check() {
-      const analyzer=createAnalyzer()
+      const analyzer=createAnalyzer({previewStubs:true})
       let text=''
       const session=createPythonSession({onOutput(event){text+=event.text}})
       try {
         const source='x = [1, 2, 3]'
         await session.run(source)
         await session.run("print(sum(x))")
-        return [text.trim(),await analyzer.hover(source,0)].join(' ')
+        const preview='import torch\\nt = torch.tensor([1.0])'
+        return [text.trim(),await analyzer.hover(source,0),await analyzer.hover(preview,preview.indexOf('t = '))].join(' ')
       } finally {
         session.close()
         analyzer.close()
@@ -75,8 +76,8 @@ try {
       if (await view.evaluate("document.querySelector('#result').textContent !== 'Loading'")) break
       await Bun.sleep(100)
     }
-    assert.equal(await view.evaluate("document.querySelector('#result').textContent"), '6 list[int]')
-    console.log('Verified packed SDK, declarations, worker URLs and type inference')
+    assert.equal(await view.evaluate("document.querySelector('#result').textContent"), '6 list[int] Tensor')
+    console.log('Verified packed SDK, declarations, worker URLs, type inference and preview stubs')
   } finally {
     server.stop(true)
   }

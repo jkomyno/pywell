@@ -1,5 +1,6 @@
 import {
   autocompletion,
+  closeCompletion,
   pickedCompletion,
   type CompletionContext,
   type CompletionResult,
@@ -115,6 +116,8 @@ export function createAssistance(analyzer: Analyzer) {
   async function showDefinition(view: EditorView) {
     const current = ++request
     following = false
+    // This also cancels a pending completion query, so its list cannot open over the definition.
+    closeCompletion(view)
     const { doc, selection } = view.state
     const pos = selection.main.head
     const [target] = await analyzer.definition(doc.toString(), pos).catch(() => [])
