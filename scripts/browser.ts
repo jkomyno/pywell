@@ -161,8 +161,14 @@ try {
   assert.equal(await view.evaluate("document.querySelector('#status').dataset.state"), 'busy')
   await view.click(play)
   await wait(`${label}==='Follow live'`)
+  const controlPositions = () =>
+    view.evaluate(`['#run', '.training-controls span', '.training-controls button'].map(selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect()
+      return [rect.left, rect.width]
+    })`)
   const paused = await view.evaluate<number>(step)
   await selectTrainingStep(0)
+  const firstStepLayout = await controlPositions()
   const readLoss = "document.querySelector('.training-controls span').textContent"
   assert.match(await view.evaluate<string>(readLoss), /Loss 2\.093e\+0/)
   const samples = "document.querySelector('.autograd .js-plotly-plot')?.data?.[0].y"
@@ -177,6 +183,7 @@ try {
   assert.equal(await view.evaluate("document.querySelectorAll('.autograd svg[role=img]').length"), 0)
   assert.equal(await view.evaluate(step), 200)
   assert.equal(await view.evaluate(label), 'Replay')
+  assert.deepEqual(await controlPositions(), firstStepLayout, 'Controls moved between step 0 and replay')
   const training = await view.evaluate<string>("document.querySelector('#output').innerText")
   assert.doesNotMatch(training, /@loss|Chart failed/)
   const loss = Number(training.match(/-> (\S+)/)?.[1])
@@ -199,9 +206,14 @@ try {
   await view.click('#run')
   await wait("document.querySelector('#status').textContent.includes('Stopped')")
   assert.ok((await view.evaluate<number>(step)) < 200)
+
+  await view.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  const packagesTop = () => view.evaluate("document.querySelector('#packages').getBoundingClientRect().top + scrollY")
+  const withChart = await packagesTop()
   await view.click('#clear')
   assert.equal(await view.evaluate("document.querySelector('.autograd')"), null)
-  console.log('Verified training loss, scrubbing, replay and stop')
+  assert.equal(await packagesTop(), withChart, 'Clearing the mobile chart moved the package form')
+  console.log('Verified training loss, scrubbing, replay, stop and layout stability')
 
   async function selectTrainingStep(value: number) {
     await evaluate(`const slider=document.querySelector('.training-controls input')

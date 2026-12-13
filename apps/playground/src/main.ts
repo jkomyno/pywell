@@ -1,7 +1,6 @@
 import { createPythonSession } from 'pywell'
 import { createEditor } from './editor'
 import { examples } from './examples'
-import './style.css'
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id)

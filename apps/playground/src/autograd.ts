@@ -13,6 +13,7 @@ export function createTraining(output: HTMLElement, print: (text: string) => voi
   slider.type = 'range'
   slider.setAttribute('aria-label', 'Training step')
   const chart = document.createElement('div')
+  chart.className = 'training-chart'
   toolbar.append(step, loss, control, slider)
   panel.append(toolbar, chart)
 
@@ -119,6 +120,8 @@ export function createTraining(output: HTMLElement, print: (text: string) => voi
     if (!losses.length) {
       firstStep = current
       total = steps
+      // Leave room for the widest step so that the loss stays in place.
+      step.style.minWidth = 6 + 2 * String(total).length + 'ch'
       slider.min = String(firstStep)
       slider.max = String(total)
       output.append(panel)
