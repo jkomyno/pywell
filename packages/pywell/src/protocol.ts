@@ -1,7 +1,10 @@
-export type Request = { id: number; python?: '3.14' | '3.15'; indexURL?: string; torchURL?: string } & (
-  | { type: 'run'; source: string }
-  | { type: 'install'; requirements: string[] }
-)
+export type Request = {
+  id: number
+  python?: '3.14' | '3.15'
+  indexURL?: string
+  torchURL?: string
+  collectFiles?: boolean
+} & ({ type: 'run'; source: string } | { type: 'install'; requirements: string[] })
 
 export type Reply = { id: number } & (
   | { type: 'output'; stream: 'stdout' | 'stderr'; text: string }

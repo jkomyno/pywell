@@ -14,6 +14,7 @@ export interface PythonSessionOptions {
   onOutput?: (event: { stream: 'stdout' | 'stderr'; text: string }) => void
   onStatus?: (message: string) => void
   onFigure?: (png: Uint8Array) => void
+  /** New packages’ stubs and typed Python sources, keyed by path relative to site-packages. */
   onFiles?: (files: Record<string, string>) => void
 }
 
@@ -107,7 +108,7 @@ export function createPythonSession(options: PythonSessionOptions = {}): PythonS
       timer = setTimeout(() => {
         stop(new DOMException(`Python ${job.request.type} timed out after ${timeoutMs} ms`, 'TimeoutError'))
       }, timeoutMs)
-      worker.postMessage(job.request)
+      worker.postMessage({ ...job.request, collectFiles: Boolean(options.onFiles) })
     } catch (error) {
       if (queue[0] === job) stop(error instanceof Error ? error : new Error(String(error)))
     }

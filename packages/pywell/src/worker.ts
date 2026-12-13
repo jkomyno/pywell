@@ -1,4 +1,4 @@
-import type { Lockfile, PyodideAPI } from 'pyodide'
+import type { Lockfile } from 'pyodide'
 import type { PyDict, PyProxy } from 'pyodide/ffi'
 import { distributionURL, withTorch } from './distribution.js'
 import type { Reply, Request } from './protocol.js'
@@ -54,16 +54,31 @@ async function boot(request: Request) {
   py.setStdout(writer('stdout'))
   py.setStderr(writer('stderr'))
   const globals: PyDict = py.runPython('dict()')
+  globals.set('load', async (name: string) => {
+    await py.loadPackage(name, { messageCallback: status })
+  })
   globals.set('emit', (value: PyProxy) => {
     const png: unknown = value.toJs()
     if (!(png instanceof Uint8Array)) throw new Error('Matplotlib returned invalid PNG data')
     send({ id, type: 'figure', png })
   })
   py.runPython(helper, { globals })
-  return { py, globals }
+  return { py, globals, indexed: new Set<string>() }
 }
 
-async function perform({ py, globals }: { py: PyodideAPI; globals: PyDict }, request: Request) {
+function publishTypes({ py, globals, indexed }: Awaited<ReturnType<typeof boot>>) {
+  const names = Object.keys(py.loadedPackages).filter((name) => !indexed.has(name))
+  if (!names.length) return
+  globals.set('names', JSON.stringify(names))
+  const files: Record<string, string> = JSON.parse(
+    py.runPython('json.dumps(package_files(json.loads(names)))', { globals }),
+  )
+  for (const name of names) indexed.add(name)
+  if (Object.keys(files).length) send({ id, type: 'files', files })
+}
+
+async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request) {
+  const { py, globals } = state
   const source = request.type === 'run' ? request.source : ''
   const requirements = request.type === 'install' ? request.requirements : []
   if (request.type === 'install' && (!requirements.length || requirements.some((item) => !item.trim()))) {
@@ -73,15 +88,24 @@ async function perform({ py, globals }: { py: PyodideAPI; globals: PyDict }, req
     status('Resolving dependencies…')
     globals.set('source', source)
     globals.set('requirements_json', JSON.stringify(requirements))
-    await py.runPythonAsync('await prepare(source, requirements_json)', { globals })
+    await py.runPythonAsync('await prepare(source, requirements_json, load)', { globals })
+  }
+  const failures: string[] = []
+  if (source)
+    await py.loadPackagesFromImports(source, {
+      messageCallback: status,
+      errorCallback: (message) => failures.push(message),
+    })
+  if (failures.length) throw new Error(failures.join('\n'))
+  if (request.collectFiles) {
+    try {
+      publishTypes(state)
+    } catch (error) {
+      status('Type declarations unavailable: ' + String(error))
+    }
   }
   if (request.type === 'install') return
-  const failures: string[] = []
-  await py.loadPackagesFromImports(source, {
-    messageCallback: status,
-    errorCallback: (message) => failures.push(message),
-  })
-  if (failures.length) throw new Error(failures.join('\n'))
+  if (py.loadedPackages.matplotlib) py.runPython('configure_plotting(emit)', { globals })
   status('Running Python…')
   try {
     const value: unknown = await py.runPythonAsync(source, { filename: 'main.py' })

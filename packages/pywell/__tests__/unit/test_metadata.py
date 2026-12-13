@@ -1,6 +1,9 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+from importlib.metadata import PackagePath
+from tempfile import TemporaryDirectory
 
 spec = importlib.util.spec_from_file_location("runtime", Path(__file__).parents[2] / "src/runtime.py")
 runtime = importlib.util.module_from_spec(spec)
@@ -33,6 +36,23 @@ print('test')"""
                 runtime.metadata(f"# /// script\n# dependencies = {data}\n# ///")
         with self.assertRaises(ValueError):
             runtime.metadata("# /// script\n# ///\n" * 2)
+
+
+class EditorFiles(unittest.TestCase):
+    def test_limits_and_paths(self):
+        with TemporaryDirectory() as directory, patch("importlib.metadata.distribution") as lookup:
+            dist = lookup.return_value
+            dist.locate_file.side_effect = lambda name: Path(directory, name)
+            dist.files = []
+            for name in ["demo/a.py", "demo/b.pyi", "demo/py.typed", "demo/tests/test.py", "extra/u.py", "main.py"]:
+                path = PackagePath(name)
+                path.dist = dist
+                path.locate().parent.mkdir(parents=True, exist_ok=True)
+                path.locate().write_text("x: int")
+                dist.files.append(path)
+            self.assertEqual(runtime.package_files(["demo"]), {"demo/a.py": "x: int", "demo/b.pyi": "x: int"})
+            self.assertEqual(runtime.package_files(["demo"], file_limit=1), {"demo/b.pyi": "x: int"})
+            self.assertEqual(runtime.package_files(["demo"], limit=5), {})
 
 
 if __name__ == "__main__":

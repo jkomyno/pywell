@@ -27,23 +27,28 @@ def metadata(source):
     return script
 
 
-async def install(requirements, python):
-    from pyodide_js import loadPackage
+async def install(requirements, python, load):
     if python:
-        await loadPackage("packaging")
+        await load("packaging")
         from packaging.specifiers import SpecifierSet
         version = ".".join(map(str, sys.version_info[:3]))
         if not SpecifierSet(python).contains(version):
             raise RuntimeError(f"Script requires Python {python}. Current runtime is {version}.")
     if requirements:
-        await loadPackage("micropip")
+        await load("micropip")
         import micropip
         await micropip.install(requirements)
 
 
-async def prepare(source, requirements_json):
+async def prepare(source, requirements_json, load):
     script = metadata(source)
-    await install(script.get("dependencies", json.loads(requirements_json)), script.get("requires-python"))
+    await install(script.get("dependencies", json.loads(requirements_json)), script.get("requires-python"), load)
+
+
+def configure_plotting(emit):
+    import matplotlib.pyplot as plt
+    if plt.get_backend().lower() == "agg":
+        plt.show = lambda *, block=None: render_figures(emit)
 
 
 def render_figures(emit):
@@ -58,3 +63,36 @@ def render_figures(emit):
                 emit(buffer.getvalue())
     finally:
         plt.close("all")
+
+
+def package_files(names, limit=3_000_000, file_limit=256):
+    """Copy declarations and small typed modules without importing packages."""
+    from importlib.metadata import distribution, PackageNotFoundError
+
+    files = {}
+    for name in names:
+        try:
+            entries = distribution(name).files or ()
+        except (PackageNotFoundError, ValueError, OSError):
+            continue
+        typed = {path.parts[0] for path in entries if path.name == "py.typed"}
+        for path in sorted(entries, key=lambda p: (p.suffix != ".pyi", len(p.parts), p.name != "__init__.pyi")):
+            if path.suffix != ".pyi" and not (path.suffix == ".py" and path.parts[0] in typed):
+                continue
+            if path.is_absolute() or ".." in path.parts or {"test", "tests", "testing"} & set(path.parts):
+                continue
+            if str(path) in {"main.py", "main.pyi"} or "\\" in str(path):
+                continue
+            try:
+                file = path.locate()
+                if file.stat().st_size > limit:
+                    continue
+                data = file.read_bytes()
+                text = data.decode("utf-8")
+            except (OSError, ValueError):
+                continue
+            files[str(path)] = text
+            limit -= len(data)
+            if len(files) >= file_limit:
+                return files
+    return files
