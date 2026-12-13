@@ -1,27 +1,94 @@
 {
+  "private": false,
   "name": "pywell",
   "version": "0.0.2",
+  "description": "Run Python 3.14 in the browser with type inference, on-demand packages and hard timeouts",
+  "keywords": [
+    "python",
+    "pyodide",
+    "browser",
+    "webassembly",
+    "web-worker",
+    "code-runner",
+    "type-checking",
+    "ty",
+    "numpy",
+    "pytorch",
+    "playground"
+  ],
   "type": "module",
+  "sideEffects": [
+    "./dist/worker.js",
+    "./dist/analysis/worker.js"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jkomyno/pywell.git",
+    "directory": "packages/pywell"
+  },
+  "homepage": "https://github.com/jkomyno/pywell#readme",
+  "bugs": {
+    "url": "https://github.com/jkomyno/pywell/issues"
+  },
+  "author": {
+    "name": "Alberto Schiabel",
+    "email": "alberto.schiabel@gmail.com"
+  },
   "license": "MIT",
-  "description": "Run and type-check Python in browser workers",
   "files": [
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "README.md"
   ],
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./dist/index.js",
-    "./worker": "./dist/worker.js",
-    "./analysis": "./dist/analysis/index.js",
-    "./analysis-worker": "./dist/analysis/worker.js",
-    "./service-worker": "./dist/service-worker.js"
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./worker": {
+      "import": {
+        "types": "./dist/worker.d.ts",
+        "default": "./dist/worker.js"
+      }
+    },
+    "./analysis": {
+      "import": {
+        "types": "./dist/analysis/index.d.ts",
+        "default": "./dist/analysis/index.js"
+      }
+    },
+    "./analysis-worker": {
+      "import": {
+        "types": "./dist/analysis/worker.d.ts",
+        "default": "./dist/analysis/worker.js"
+      }
+    },
+    "./service-worker": {
+      "import": {
+        "types": "./dist/service-worker.d.ts",
+        "default": "./dist/service-worker.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/runtime.py','dist/runtime.py')\""
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/runtime.py','dist/runtime.py')\"",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build:release": "pnpm clean && pnpm build",
+    "prepack": "pnpm build:release",
+    "check:exports": "publint && attw --pack . --profile esm-only"
   },
   "dependencies": {
     "ty_wasm": "0.0.0"
   },
   "devDependencies": {
     "pyodide": "314.0.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

@@ -11,6 +11,13 @@ const cwd = await mkdtemp(join(tmpdir(), 'pywell-consumer-'))
 const write = (name: string, contents: string) => writeFile(join(cwd, name), contents)
 try {
   await $`pnpm -C packages/pywell pack --pack-destination ${cwd}`.quiet()
+  const files = (await $`tar -tzf ${join(cwd, `pywell-${version}.tgz`)}`.text()).trim().split('\n')
+  for (const name of ['package.json', 'LICENSE', 'README.md', 'dist/runtime.py']) {
+    assert.ok(files.includes('package/' + name), 'Missing ' + name)
+  }
+  for (const file of files) {
+    assert.match(file, /^package\/(?:package\.json|LICENSE|README\.md|dist\/(?:runtime\.py|[\w/-]+\.(?:js|d\.ts)))$/)
+  }
   await write(
     'package.json',
     JSON.stringify({
@@ -55,6 +62,13 @@ try {
   `,
   )
   await $`pnpm install --ignore-scripts`.cwd(cwd)
+  // The default factories use relative URLs. Check the entry points for host-provided workers, too.
+  await $`node --input-type=module -e ${`
+    import { accessSync } from 'node:fs'
+    for (const id of ['pywell/worker', 'pywell/analysis-worker', 'pywell/service-worker', 'pywell/package.json']) {
+      accessSync(new URL(import.meta.resolve(id)))
+    }
+  `}`.cwd(cwd)
   await $`pnpm exec tsc --ignoreConfig --target esnext --module esnext --moduleResolution bundler --strict --noEmit main.ts`.cwd(
     cwd,
   )

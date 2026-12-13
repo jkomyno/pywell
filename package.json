@@ -11,18 +11,26 @@
     "typecheck": "pnpm --filter pywell build && tsc --noEmit",
     "test": "vitest run && python3.14 -B packages/pywell/__tests__/unit/test_metadata.py",
     "test:browser": "pnpm build && bun scripts/browser.ts && bun scripts/environment.ts && bun scripts/offline.ts",
-    "test:pack": "pnpm --filter pywell build && bun scripts/pack.ts",
+    "test:pack": "bun scripts/pack.ts",
     "mirror": "bun scripts/mirror.ts",
     "measure:runtime": "pnpm --filter pywell build && bun scripts/runtime.ts",
-    "measure:startup": "pnpm --filter pywell build && bun scripts/benchmark.ts"
+    "measure:startup": "pnpm --filter pywell build && bun scripts/benchmark.ts",
+    "check:exports": "pnpm -C packages/pywell run build:release && pnpm -C packages/pywell run check:exports",
+    "changeset": "changeset",
+    "version-packages": "changeset version && pnpm install --no-frozen-lockfile",
+    "release:verify": "pnpm lint:ci && pnpm typecheck && pnpm test && pnpm check:exports && pnpm test:browser && pnpm test:pack",
+    "release": "pnpm -C packages/pywell run build:release && changeset publish"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@changesets/cli": "3.0.3",
+    "@types/bun": "1.4.5",
     "@types/node": "26.6.6",
-    "typescript": "7.0.2",
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
+    "publint": "0.3.25",
+    "typescript": "7.0.2",
     "vite": "8.3.8",
-    "vitest": "5.1.0",
-    "@types/bun": "1.4.5"
+    "vitest": "5.1.0"
   }
 }
