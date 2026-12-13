@@ -1,0 +1,26 @@
+{
+  "name": "pywell",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "Run and type-check Python in browser workers",
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./dist/index.js",
+    "./worker": "./dist/worker.js",
+    "./analysis": "./dist/analysis/index.js",
+    "./analysis-worker": "./dist/analysis/worker.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "ty_wasm": "0.0.0"
+  },
+  "devDependencies": {
+    "pyodide": "314.0.2"
+  }
+}

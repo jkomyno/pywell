@@ -1,0 +1,24 @@
+{
+  "name": "pywell-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm --filter pywell build && pnpm --filter playground dev",
+    "build": "pnpm -r run build",
+    "format": "oxfmt .",
+    "lint:ci": "oxfmt --check . && oxlint .",
+    "typecheck": "pnpm --filter pywell build && tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "pnpm build && bun scripts/browser.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2",
+    "oxfmt": "0.78.0",
+    "oxlint": "1.93.0",
+    "vite": "8.3.8",
+    "vitest": "5.1.0",
+    "@types/bun": "latest"
+  }
+}
