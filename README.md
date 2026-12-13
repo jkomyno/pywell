@@ -36,3 +36,17 @@ The last two commands need Chrome or Chromium and network access. The workspaces
 Run `pnpm measure:runtime` to load the interpreter, NumPy, Torch and Matplotlib in order in Chrome. The probe checks that heavier packages stay unloaded until requested. To exercise the optimizer, pass the path to the original `reconstruct.py` as the first argument. The probe verifies both optimizers, 120 updates each, and their final losses.
 
 The totals cover the execution worker's resource response bodies. They exclude the editor, ty, page assets and HTTP headers. Chrome hides the Torch wheel's encoded size, so the probe uses its HTTP Content-Length and reports that substitution. These measurements describe payload sizes. A warm cache changes the bytes transferred over the network.
+
+## Compare startup times
+
+```sh
+pnpm measure:startup path/to/reconstruct.py
+```
+
+The benchmark compares the lazy default with `preload: ['torch']` for AdamW and SGD. Each combination gets a new Chrome profile and three samples:
+
+- **cold**: empty browser cache and a new worker
+- **warm**: the same interpreter again, with Torch already imported
+- **cached**: a new worker in the same profile, after a session reset
+
+Each line reports `prepare()`, the optimizer run and their sum. It also shows the duration of the Torch request, which helps tell whether Chrome reused its cached wheel. Every run must complete 120 steps with a final loss below 0.01. The benchmark downloads the runtime and Torch four times. Results are single samples and depend on the network and machine.

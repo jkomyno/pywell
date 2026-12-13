@@ -9,6 +9,11 @@ export interface PythonSessionOptions {
   indexURL?: string
   /** Optional mirror of the supported PyTorch wheel. */
   torchURL?: string
+  /**
+   * Names from the pinned package index, such as `['torch']`, to download while each new interpreter starts.
+   * Packages load on demand by default.
+   */
+  preload?: readonly string[]
   onOutput?: (event: { stream: 'stdout' | 'stderr'; text: string }) => void
   onStatus?: (message: string) => void
   onFigure?: (png: Uint8Array) => void
@@ -17,6 +22,8 @@ export interface PythonSessionOptions {
 }
 
 export interface PythonSession {
+  /** Start the interpreter and load `preload` packages without running user code. Queued like other jobs. */
+  prepare(): Promise<void>
   run(source: string): Promise<void>
   install(requirements: readonly string[]): Promise<void>
   /** Stop the worker and reject pending jobs. The next job gets a clean interpreter. */
@@ -42,6 +49,8 @@ export function createPythonSession(options: PythonSessionOptions = {}): PythonS
     throw new RangeError('timeoutMs must be an integer between 1 and 2147483647')
   }
 
+  // Copy the caller's list. Every replacement interpreter must load the same packages.
+  const shared = { indexURL, torchURL, preload: options.preload && [...options.preload] }
   let closed = false
   let nextId = 1
   let worker: Worker | undefined
@@ -121,9 +130,9 @@ export function createPythonSession(options: PythonSessionOptions = {}): PythonS
   }
 
   return {
-    run: (source) => submit({ type: 'run', id: nextId++, indexURL, torchURL, source }),
-    install: (requirements) =>
-      submit({ type: 'install', id: nextId++, indexURL, torchURL, requirements: [...requirements] }),
+    prepare: () => submit({ type: 'prepare', id: nextId++, ...shared }),
+    run: (source) => submit({ type: 'run', id: nextId++, ...shared, source }),
+    install: (requirements) => submit({ type: 'install', id: nextId++, ...shared, requirements: [...requirements] }),
     reset() {
       stop(new DOMException('Python session was reset', 'AbortError'))
     },

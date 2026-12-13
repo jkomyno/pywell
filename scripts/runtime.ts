@@ -1,45 +1,15 @@
 // Measure the execution worker alone, with the SDK served from its emitted files.
 import { strict as assert } from 'node:assert'
-import { join } from 'node:path'
+import { call, optimizers, serve, verifyOptimizer } from './session.js'
 
 const script = process.argv[2]
 const optimizer = script ? await Bun.file(script).text() : undefined
-const dist = join(import.meta.dir, '../packages/pywell/dist')
-const server = Bun.serve({
-  hostname: '127.0.0.1',
-  port: 0,
-  fetch(request) {
-    const path = new URL(request.url).pathname
-    if (path === '/')
-      return new Response(
-        `<script type="module">
-    import {createPythonSession} from './index.js'
-    window.output=''
-    window.session=createPythonSession({onOutput:e=>window.output+=e.text})
-  </script>`,
-        { headers: { 'Content-Type': 'text/html' } },
-      )
-    if (!/^\/[a-z]+\.(js|py)$/.test(path)) return new Response(null, { status: 404 })
-    return new Response(Bun.file(join(dist, path)))
-  },
-})
+const server = serve()
 try {
   await using view = new Bun.WebView({ backend: 'chrome' })
   await view.navigate(server.url.href)
   async function run(source: string): Promise<string> {
-    await view.evaluate(`(() => {
-      window.output = ''
-      window.result = null
-      session.run(${JSON.stringify(source)}).then(()=>window.result={ok:true},error=>window.result={error:String(error)})
-    })()`)
-    for (let i = 0; i < 1300; i++) {
-      await Bun.sleep(100)
-      const result = await view.evaluate<{ ok?: boolean; error?: string } | null>('window.result')
-      if (!result) continue
-      assert.ok(result.ok, result.error ?? 'Execution failed')
-      return view.evaluate<string>('window.output')
-    }
-    throw new Error('The Python worker failed to respond')
+    return (await call(view, `session.run(${JSON.stringify(source)})`)).output
   }
   let wheelBytes: number | undefined
   async function measure(stage: string) {
@@ -95,19 +65,10 @@ print(torch.__version__)`)
   assert(torch.some((name) => name.startsWith('torch-')))
   assert(!torch.some((name) => name.startsWith('matplotlib-')))
   if (optimizer) {
-    for (const method of ['adamw', 'sgd']) {
+    for (const method of optimizers) {
       await run(`import os;os.environ['PYTORCH_PLAYGROUND_OPTIMIZER']='${method}'`)
-      const events: Array<{ type: string; step: number; loss: number }> = (await run(optimizer))
-        .split('\n')
-        .filter((line) => line.startsWith('@optimizer '))
-        .map((line) => JSON.parse(line.slice(11)))
-      const steps = events.filter((item) => item.type === 'step')
-      const final = events.filter((item) => item.type === 'checkpoint').at(-1)
-      assert.equal(steps.length, 120)
-      assert.ok(final)
-      assert.equal(final.step, 120)
-      assert(Number.isFinite(final.loss) && final.loss < 0.01)
-      console.log(method, steps.length, 'steps, final loss', final.loss)
+      const { steps, loss } = verifyOptimizer(await run(optimizer))
+      console.log(method, steps, 'steps, final loss', loss)
     }
   }
   await run('import matplotlib.pyplot as plt; plt.plot([1,2,1]); plt.show()')

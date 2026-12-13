@@ -8,6 +8,21 @@ export function distributionURL(path: string = defaultIndex, base: string): stri
   return new URL(path.endsWith('/') ? path : path + '/', base).href
 }
 
+/**
+ * Expand names to every package they need. Accept index names only, because
+ * Pyodide also takes wheel URLs, which have no pinned digest.
+ */
+export function pinnedPackages(lock: Lockfile, names: readonly string[]): string[] {
+  const normalize = (name: string) => name.replace(/[-_.]+/g, '-').toLowerCase()
+  const keys = new Set(names.map(normalize))
+  // A Set also visits entries added during iteration.
+  for (const key of keys) {
+    if (!Object.hasOwn(lock.packages, key)) throw new Error(`Cannot preload ${key}. It is not in the package index.`)
+    for (const dependency of lock.packages[key].depends) keys.add(normalize(dependency))
+  }
+  return Array.from(keys, (key) => lock.packages[key].name)
+}
+
 /** Use Pyodide's regular import discovery, dependency ordering and SHA-256 verification for Torch. */
 export function withTorch(lock: Lockfile, mirror?: string): Lockfile {
   const { abi_version, arch, python } = lock.info

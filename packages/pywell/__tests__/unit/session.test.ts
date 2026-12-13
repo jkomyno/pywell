@@ -44,6 +44,52 @@ describe('createPythonSession', () => {
     session.close()
   })
 
+  it('prepares in queue order and gives every replacement worker the original preload list', async () => {
+    const first = new TestWorker()
+    const second = new TestWorker()
+    const createWorker = vi.fn(() => second).mockReturnValueOnce(first)
+    const preload = ['torch']
+    const session = createPythonSession({ createWorker, preload, torchURL: '/torch.whl' })
+    preload.push('matplotlib')
+    expect(createWorker).not.toHaveBeenCalled()
+    const ready = session.prepare()
+    const run = session.run('import torch')
+    expect(first.requests).toEqual([
+      expect.objectContaining({ type: 'prepare', preload: ['torch'], torchURL: '/torch.whl' }),
+    ])
+    expect(first.requests[0]).not.toHaveProperty('source')
+    first.send({ id: first.requests[0].id, type: 'done' })
+    await ready
+    expect(first.requests[1]).toMatchObject({ type: 'run', source: 'import torch' })
+    session.reset()
+    await expect(run).rejects.toMatchObject({ name: 'AbortError' })
+    expect(createWorker).toHaveBeenCalledOnce()
+    const next = session.run('pass')
+    expect(second.requests[0]).toMatchObject({ type: 'run', preload: ['torch'], torchURL: '/torch.whl' })
+    second.send({ id: second.requests[0].id, type: 'done' })
+    await next
+    session.close()
+    await expect(session.prepare()).rejects.toThrow(/closed/)
+  })
+
+  it('times out a stalled preparation and discards the jobs behind it', async () => {
+    vi.useFakeTimers()
+    try {
+      const worker = new TestWorker()
+      const session = createPythonSession({ createWorker: () => worker, timeoutMs: 80 })
+      const ready = session.prepare()
+      const run = session.run('pass')
+      expect(worker.requests[0].preload).toBeUndefined()
+      vi.advanceTimersByTime(80)
+      await expect(ready).rejects.toMatchObject({ name: 'TimeoutError' })
+      await expect(run).rejects.toMatchObject({ name: 'TimeoutError' })
+      expect(worker.terminate).toHaveBeenCalledOnce()
+      expect(worker.requests).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('forwards events for the active job and keeps the interpreter after a Python exception', async () => {
     const worker = new TestWorker()
     const onStatus = vi.fn()

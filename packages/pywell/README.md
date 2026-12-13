@@ -29,6 +29,20 @@ The first operation starts Python. Calls run in submission order. `run` supports
 
 `reset()` terminates the interpreter and rejects pending calls. The next operation starts clean. A timeout or worker crash also discards the queue. `close()` permanently ends the session. The default `timeoutMs` is 120000 per dispatched operation, including downloads. Output is limited to 4 MiB or 8192 writes per operation, whichever comes first.
 
+## Start early
+
+```ts
+const python = createPythonSession({ preload: ['torch'] })
+await python.prepare()
+await python.run('import torch\nprint(torch.ones(2).sum())')
+```
+
+`prepare()` starts the interpreter without running your code. It follows the same queue, timeout and reset rules as `run`.
+
+`preload` is off by default. It takes package names from the pinned index and downloads them with their dependencies while Python starts. Every new interpreter loads them, including after a reset or timeout, so list only packages that most runs need. Creating a session downloads nothing until the first operation. The first import of a preloaded package still takes time.
+
+Mirrors and SHA-256 checks apply as usual. Unknown names, wheel URLs and failed downloads reject the operation that started Python. The next operation tries again. Use `install` for other packages.
+
 ## Load dependencies
 
 Pywell discovers imports from the selected Pyodide package index. Declare additional dependencies explicitly with `install` or [inline script metadata](https://packaging.python.org/en/latest/specifications/inline-script-metadata/).

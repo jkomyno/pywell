@@ -1,7 +1,7 @@
 import type { Lockfile } from 'pyodide'
 import type { PyDict, PyProxy } from 'pyodide/ffi'
 import { createOutput } from './output.js'
-import { distributionURL, pythonVersion, withTorch } from './distribution.js'
+import { distributionURL, pinnedPackages, pythonVersion, withTorch } from './distribution.js'
 import type { Reply, Request } from './protocol.js'
 
 const worker: DedicatedWorkerGlobalScope = self as unknown as DedicatedWorkerGlobalScope
@@ -35,12 +35,17 @@ async function boot(request: Request) {
     get(new URL('./runtime.py', import.meta.url)).then((r) => r.text()),
     lockFileContents,
   ])
+  const packages = pinnedPackages(lock, request.preload ?? [])
   const py = await loadPyodide({
     indexURL,
     packageBaseUrl: indexURL,
     lockFileContents: lock,
     env: { MPLBACKEND: 'Agg' },
+    packages,
   })
+  // Pyodide only logs download, digest and install failures for these packages.
+  const missing = packages.filter((name) => !py.loadedPackages[name])
+  if (missing.length) throw new Error(`Could not preload ${missing.join(', ')}. Check the download and its SHA-256.`)
   const globals: PyDict = py.runPython('dict()')
   globals.set('load', async (name: string) => {
     await py.loadPackage(name, { messageCallback: status })
@@ -95,7 +100,7 @@ async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request
       status('Type declarations unavailable: ' + String(error))
     }
   }
-  if (request.type === 'install') return
+  if (request.type !== 'run') return
   if (py.loadedPackages.matplotlib) py.runPython('configure_plotting(emit)', { globals })
   status('Running Python…')
   try {
