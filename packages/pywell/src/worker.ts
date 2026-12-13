@@ -1,5 +1,6 @@
 import type { Lockfile } from 'pyodide'
 import type { PyDict, PyProxy } from 'pyodide/ffi'
+import { createOutput } from './output.js'
 import { distributionURL, withTorch } from './distribution.js'
 import type { Reply, Request } from './protocol.js'
 
@@ -21,17 +22,6 @@ async function get(url: URL) {
   return response
 }
 
-function writer(stream: 'stdout' | 'stderr') {
-  const decoder = new TextDecoder()
-  return {
-    write(bytes: Uint8Array) {
-      const text = decoder.decode(bytes, { stream: true })
-      if (text) send({ id, type: 'output', stream, text })
-      return bytes.length
-    },
-  }
-}
-
 async function boot(request: Request) {
   const indexURL = distributionURL(request, worker.location.href)
   status(`Loading Python ${request.python ?? '3.14'}…`)
@@ -51,8 +41,6 @@ async function boot(request: Request) {
     lockFileContents: lock,
     env: { MPLBACKEND: 'Agg' },
   })
-  py.setStdout(writer('stdout'))
-  py.setStderr(writer('stderr'))
   const globals: PyDict = py.runPython('dict()')
   globals.set('load', async (name: string) => {
     await py.loadPackage(name, { messageCallback: status })
@@ -79,6 +67,9 @@ function publishTypes({ py, globals, indexed }: Awaited<ReturnType<typeof boot>>
 
 async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request) {
   const { py, globals } = state
+  const write = createOutput((stream, text) => send({ id, type: 'output', stream, text }), 4 * 1024 * 1024, 8192)
+  py.setStdout({ write: (bytes) => write('stdout', bytes) })
+  py.setStderr({ write: (bytes) => write('stderr', bytes) })
   const source = request.type === 'run' ? request.source : ''
   const requirements = request.type === 'install' ? request.requirements : []
   if (request.type === 'install' && (!requirements.length || requirements.some((item) => !item.trim()))) {
@@ -111,6 +102,9 @@ async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request
     const value: unknown = await py.runPythonAsync(source, { filename: 'main.py' })
     if (value instanceof py.ffi.PyProxy) value.destroy()
     py.runPython('render_figures(emit)', { globals })
+  } catch (error) {
+    py.runPython('close_figures()', { globals })
+    throw error
   } finally {
     py.runPython('sys.stdout.flush(); sys.stderr.flush()', { globals })
   }

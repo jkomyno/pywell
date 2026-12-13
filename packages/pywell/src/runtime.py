@@ -57,6 +57,11 @@ def configure_plotting(emit):
         plt.show = lambda *, block=None: render_figures(emit)
 
 
+def close_figures():
+    if plt := sys.modules.get("matplotlib.pyplot"):
+        plt.close("all")
+
+
 def render_figures(emit):
     # The plotting extension is optional. Plain scripts never import Matplotlib.
     plt = sys.modules.get("matplotlib.pyplot")
