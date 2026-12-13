@@ -12,7 +12,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL that Vite prints. Hover over `temperatures` to see its inferred type. Select **Type error** and open the diagnostic. Select **Inline dependencies** and run the example to install a pinned wheel and recheck its imports. Reset the session to clear packages and Python globals.
+Open the local URL that Vite prints. Hover over `temperatures` to see its inferred type. Select **Type error** and open the diagnostic to see its quick fixes. Completions appear as you type and can add imports. Typing a call shows its signature, which Ctrl/⌘ Shift Space also opens. F12 jumps to a definition in `main.py` or previews one from a library. Select **Inline dependencies** and run the example to install a pinned wheel and recheck its imports. Reset the session to clear packages and Python globals.
 
 ## Browser runtime
 

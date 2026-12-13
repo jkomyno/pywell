@@ -356,6 +356,21 @@ input::placeholder {
   margin: 0;
   padding: 0.5rem 0.75rem;
 }
+.type-info mark {
+  color: inherit;
+  font-weight: 650;
+  background: var(--selection);
+}
+.type-info p {
+  color: var(--soft);
+  font: 0.8125rem/1.5 var(--sans);
+}
+#editor .cm-completionInfo {
+  max-height: min(18rem, 40vh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 
 @media (max-width: 62rem) {
   body {

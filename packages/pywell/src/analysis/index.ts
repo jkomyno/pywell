@@ -1,7 +1,7 @@
 import type { Query, Reply, Request } from './protocol.js'
-import type { Diagnostic } from './workspace.js'
+import type { Completion, Definition, Diagnostic, SignatureHelp } from './workspace.js'
 
-export type { Diagnostic } from './workspace.js'
+export type { CodeAction, Completion, Definition, Diagnostic, Signature, SignatureHelp, TextEdit } from './workspace.js'
 
 export interface AnalyzerOptions {
   /** Python sources and stubs keyed by relative import path, e.g. demo/__init__.pyi. */
@@ -15,6 +15,12 @@ export interface Analyzer {
   check(source: string): Promise<Diagnostic[]>
   /** Plain text type information at a UTF-16 offset, or null outside a symbol. */
   hover(source: string, offset: number): Promise<string | null>
+  /** Suggestions at a UTF-16 offset, best match first, including names that need a new import. */
+  complete(source: string, offset: number): Promise<Completion[]>
+  /** Signatures of the call around a UTF-16 offset, or null outside a call. */
+  signature(source: string, offset: number): Promise<SignatureHelp | null>
+  /** Where the symbol at a UTF-16 offset is defined. Overloads give several results. */
+  definition(source: string, offset: number): Promise<Definition[]>
   /** Replace all supplementary sources and stubs. An empty object clears them. */
   setFiles(files: Record<string, string>): Promise<void>
   close(): void
@@ -87,6 +93,21 @@ export function createAnalyzer({ createWorker = defaultWorker, files }: Analyzer
       const reply = await send({ type: 'hover', source, offset })
       if (reply.type !== 'hover') throw new Error('Expected hover information')
       return reply.result
+    },
+    async complete(source, offset) {
+      const reply = await send({ type: 'complete', source, offset })
+      if (reply.type !== 'complete') throw new Error('Expected completions')
+      return reply.completions
+    },
+    async signature(source, offset) {
+      const reply = await send({ type: 'signature', source, offset })
+      if (reply.type !== 'signature') throw new Error('Expected signature help')
+      return reply.help
+    },
+    async definition(source, offset) {
+      const reply = await send({ type: 'definition', source, offset })
+      if (reply.type !== 'definition') throw new Error('Expected definitions')
+      return reply.definitions
     },
     async setFiles(replacement) {
       const snapshot = { ...replacement }

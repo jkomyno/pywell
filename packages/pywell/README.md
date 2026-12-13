@@ -100,12 +100,23 @@ try {
   const code = 'values = [1, 2, 3]'
   console.log(await analyzer.hover(code, 0)) // list[int]
   console.log(await analyzer.check('count: int = "wrong"'))
+  console.log(await analyzer.complete('Path', 4)) // pathlib.Path, with its import edit
+  console.log(await analyzer.signature('max(1, )', 7))
+  console.log(await analyzer.definition('print', 2))
 } finally {
   analyzer.close()
 }
 ```
 
-Offsets and diagnostic ranges use UTF-16 code units. Use `files` or `setFiles` for a map of import-relative paths to Python source or stubs, such as `demo/__init__.pyi`. Each `setFiles` replaces the previous map. Merge incremental `onFiles` events from the Python session and clear the map when the interpreter resets.
+| Method       | Result                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `check`      | Diagnostics, each with `actions` that can fix or ignore it                                 |
+| `hover`      | Inferred type                                                                              |
+| `complete`   | Suggestions, best match first, with documentation and `edits` for any import they need     |
+| `signature`  | Signatures of the surrounding call and the active parameter                                |
+| `definition` | File, name range and a preview of the declaration. Bundled stubs have a `vendored://` path |
+
+Offsets and ranges use UTF-16 code units. Edits apply to the exact source passed to the call, so discard a reply if the document has changed since. Use `files` or `setFiles` for a map of import-relative paths to Python source or stubs, such as `demo/__init__.pyi`. Each `setFiles` replaces the previous map. Merge incremental `onFiles` events from the Python session and clear the map when the interpreter resets.
 
 Type acquisition reads installed stubs and typed sources. Each update is limited to 256 files and 3 MB. Large libraries can have incomplete types. Unresolved imports appear as information. The checker uses the unofficial `ty_wasm@0.0.0` build of [Astral's bindings](https://github.com/astral-sh/ruff/tree/258ca11050a1b4dca1cc2ed8698261333404b866/crates/ty_wasm).
 

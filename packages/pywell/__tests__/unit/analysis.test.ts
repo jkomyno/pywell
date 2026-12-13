@@ -102,6 +102,30 @@ it('correlates concurrent queries, recovers from startup errors and closes pendi
   await expect(analyzer.check('pass')).rejects.toThrow('closed')
 })
 
+it('matches each editor query with its own reply', async () => {
+  const worker = new AnalysisWorker()
+  const analyzer = createAnalyzer({ createWorker: () => worker })
+  const replies = Promise.all([
+    analyzer.complete('pri', 3),
+    analyzer.signature('print()', 6),
+    analyzer.definition('print', 2),
+  ])
+  expect(worker.requests).toMatchObject([
+    { type: 'complete', source: 'pri', offset: 3 },
+    { type: 'signature', source: 'print()', offset: 6 },
+    { type: 'definition', source: 'print', offset: 2 },
+  ])
+  const [first, second, third] = worker.requests
+  const completions = [{ label: 'print', insert: 'print', edits: [] }]
+  const definitions = [{ path: 'main.py', from: 0, to: 5, preview: 'print' }]
+  worker.send({ id: third.id, type: 'definition', definitions })
+  worker.send({ id: second.id, type: 'signature', help: null })
+  worker.send({ id: first.id, type: 'complete', completions })
+  expect(await replies).toEqual([completions, null, definitions])
+  analyzer.close()
+  await expect(analyzer.complete('pri', 3)).rejects.toThrow('closed')
+})
+
 it('retires a worker returned by a factory that closed the analyzer', async () => {
   const worker = new AnalysisWorker()
   const analyzer = createAnalyzer({

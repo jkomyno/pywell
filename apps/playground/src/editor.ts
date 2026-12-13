@@ -1,4 +1,4 @@
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { python } from '@codemirror/lang-python'
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language'
@@ -17,6 +17,7 @@ import {
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { createAnalyzer } from 'pywell/analysis'
+import { createAssistance } from './assistance'
 
 const syntax = HighlightStyle.define([
   { tag: [tags.keyword, tags.operatorKeyword], color: 'oklch(37% 0.17 35)' },
@@ -39,6 +40,7 @@ interface EditorOptions {
 
 export function createEditor({ parent, checks, position, source, onRun }: EditorOptions) {
   const analyzer = createAnalyzer()
+  const assistance = createAssistance(analyzer)
   let timer = 0
   let revision = 0
 
@@ -55,9 +57,20 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     status('Checking types…', 'checking', '')
     timer = window.setTimeout(async () => {
       try {
-        const diagnostics = await analyzer.check(view.state.doc.toString())
+        const { doc } = view.state
+        const diagnostics = await analyzer.check(doc.toString())
         if (revision !== request) return
-        view.dispatch(setDiagnostics(view.state, diagnostics))
+        const fixable = diagnostics.map(({ actions, ...diagnostic }) => ({
+          ...diagnostic,
+          actions: actions.map(({ title, edits }) => ({
+            name: title,
+            apply(target: EditorView) {
+              // The panel can outlive the checked text until the next check finishes.
+              if (target.state.doc.eq(doc)) target.dispatch({ changes: edits, userEvent: 'input.fix' })
+            },
+          })),
+        }))
+        view.dispatch(setDiagnostics(view.state, fixable))
         checks.toggleAttribute(
           'data-error',
           diagnostics.some((diagnostic) => diagnostic.severity === 'error'),
@@ -127,11 +140,12 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     EditorState.tabSize.of(4),
     bracketMatching(),
     closeBrackets(),
-    autocompletion(),
+    assistance.extension,
     typeInfo,
     EditorView.contentAttributes.of({
       'aria-label': 'Python source',
-      'aria-keyshortcuts': 'Control+Enter Meta+Enter Control+Shift+H Meta+Shift+H',
+      'aria-keyshortcuts':
+        'Control+Enter Meta+Enter Control+Shift+H Meta+Shift+H Control+Shift+Space Meta+Shift+Space F12',
       spellcheck: 'false',
     }),
     keymap.of([
@@ -144,7 +158,6 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
       },
       { key: 'Mod-Shift-h', run: inspect },
       ...closeBracketsKeymap,
-      ...completionKeymap,
       ...defaultKeymap,
       ...searchKeymap,
       ...historyKeymap,
@@ -168,6 +181,7 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     inspect,
     source: () => view.state.doc.toString(),
     setSource(doc: string) {
+      assistance.cancel()
       view.setState(EditorState.create({ doc, extensions }))
       updatePosition(view.state)
       queueCheck()
@@ -186,6 +200,7 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     destroy() {
       revision++
       clearTimeout(timer)
+      assistance.cancel()
       view.destroy()
       analyzer.close()
     },

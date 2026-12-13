@@ -60,6 +60,37 @@ try {
   await view.click('#inspect')
   await wait("document.querySelector('.type-info')?.textContent.includes('42')")
   console.log('Verified Python output, live diagnostics and inferred type')
+
+  const press = (key: string, code: number) =>
+    evaluate(
+      `document.querySelector('.cm-content').dispatchEvent(new KeyboardEvent('keydown',{key:'${key}',keyCode:${code},bubbles:true,cancelable:true}))`,
+    )
+  const content = (text: string) => wait(`document.querySelector('.cm-content').textContent==='${text}'`)
+  await edit('Path')
+  await wait("document.querySelector('.cm-tooltip-autocomplete li[aria-selected]')?.textContent.includes('pathlib')")
+  // CodeMirror ignores Enter for a moment after the list opens.
+  await Bun.sleep(150)
+  await press('Enter', 13)
+  await content('from pathlib import PathPath')
+  await edit('max(1,')
+  await wait("document.querySelector('.signature-help mark')?.textContent.startsWith('arg2')")
+  await press('Escape', 27)
+  await edit('def greet(): ...\n\ngreet')
+  await press('F12', 123)
+  await wait("document.querySelector('#position').textContent==='Ln 1, Col 10'")
+  await edit('print')
+  await press('F12', 123)
+  await wait("document.querySelector('.definition')?.textContent.includes('stdlib/builtins.pyi')")
+  await edit('print(Decimal(1))')
+  await wait("document.querySelector('#checks').dataset.state==='issues'")
+  await view.click('#checks')
+  const fix =
+    "[...document.querySelectorAll('.cm-diagnosticAction')].find(x=>x.textContent.includes('decimal.Decimal'))"
+  await wait(`Boolean(${fix})`)
+  await evaluate(`${fix}.click()`)
+  await content('from decimal import Decimalprint(Decimal(1))')
+  await wait("document.querySelector('#checks').dataset.state==='ready'")
+  console.log('Verified completion imports, signature help, definitions and quick fixes')
   await select('example', 'packages')
   await wait("document.querySelector('#checks').dataset.state==='issues'")
   await run(/2\.5 million/)

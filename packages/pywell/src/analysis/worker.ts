@@ -21,6 +21,12 @@ function execute(engine: TyWorkspace, request: Request): Reply {
       return { id, type, diagnostics: engine.check(request.source) }
     case 'hover':
       return { id, type, result: engine.hover(request.source, request.offset) }
+    case 'complete':
+      return { id, type, completions: engine.complete(request.source, request.offset) }
+    case 'signature':
+      return { id, type, help: engine.signature(request.source, request.offset) }
+    case 'definition':
+      return { id, type, definitions: engine.definition(request.source, request.offset) }
   }
 }
 
