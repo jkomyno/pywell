@@ -53,6 +53,14 @@ class EditorFiles(unittest.TestCase):
             self.assertEqual(runtime.package_files(["demo"]), {"demo/a.py": "x: int", "demo/b.pyi": "x: int"})
             self.assertEqual(runtime.package_files(["demo"], file_limit=1), {"demo/b.pyi": "x: int"})
             self.assertEqual(runtime.package_files(["demo"], limit=5), {})
+            for name in ["demo/__init__.py", "demo/__init__.pyi", "second/__init__.pyi"]:
+                path = PackagePath(name)
+                path.dist = dist
+                path.locate().parent.mkdir(parents=True, exist_ok=True)
+                path.locate().write_text("x: int")
+                dist.files.append(path)
+            self.assertEqual(set(runtime.package_files(["demo"], file_limit=2)),
+                             {"demo/__init__.pyi", "second/__init__.pyi"})
 
 
 if __name__ == "__main__":

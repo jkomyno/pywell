@@ -69,30 +69,42 @@ def package_files(names, limit=3_000_000, file_limit=256):
     """Copy declarations and small typed modules without importing packages."""
     from importlib.metadata import distribution, PackageNotFoundError
 
-    files = {}
+    candidates = {}
     for name in names:
         try:
             entries = distribution(name).files or ()
         except (PackageNotFoundError, ValueError, OSError):
             continue
         typed = {path.parts[0] for path in entries if path.name == "py.typed"}
-        for path in sorted(entries, key=lambda p: (p.suffix != ".pyi", len(p.parts), p.name != "__init__.pyi")):
+        for path in entries:
             if path.suffix != ".pyi" and not (path.suffix == ".py" and path.parts[0] in typed):
                 continue
             if path.is_absolute() or ".." in path.parts or {"test", "tests", "testing"} & set(path.parts):
                 continue
             if str(path) in {"main.py", "main.pyi"} or "\\" in str(path):
                 continue
-            try:
-                file = path.locate()
-                if file.stat().st_size > limit:
-                    continue
-                data = file.read_bytes()
-                text = data.decode("utf-8")
-            except (OSError, ValueError):
+            key = path.with_suffix("")
+            if path.suffix == ".pyi" or key not in candidates:
+                candidates[key] = path
+
+    # An installed dependency such as NumPy can otherwise crowd out the
+    # top-level declarations of the package that requested it.
+    def priority(path):
+        root = len(path.parts) == 1 or (len(path.parts) == 2 and path.stem == "__init__")
+        return not root, path.stem != "__init__", path.suffix != ".pyi", len(path.parts)
+
+    files = {}
+    for path in sorted(candidates.values(), key=priority):
+        try:
+            file = path.locate()
+            if file.stat().st_size > limit:
                 continue
-            files[str(path)] = text
-            limit -= len(data)
-            if len(files) >= file_limit:
-                return files
+            data = file.read_bytes()
+            text = data.decode("utf-8")
+        except (OSError, ValueError):
+            continue
+        files[str(path)] = text
+        limit -= len(data)
+        if len(files) >= file_limit:
+            break
     return files
