@@ -176,7 +176,7 @@ importers:
   .:
     devDependencies:
       '@types/bun':
-        specifier: latest
+        specifier: 1.4.5
         version: 1.4.5
       '@types/node':
         specifier: 26.6.6
