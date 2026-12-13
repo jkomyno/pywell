@@ -35,3 +35,9 @@ The default uses [Pyodide 314.0.2](https://cdn.jsdelivr.net/pyodide/v314.0.2/ful
 | `pnpm test:pack`    | Tarball install, TypeScript and a fresh Vite consumer in Chrome                             |
 
 The last two commands need Chrome or Chromium and network access. The workspaces share esmwell's tool versions and formatting conventions. This repository has its own history.
+
+## Measure runtime downloads
+
+Run `pnpm measure:runtime` to load the default interpreter, NumPy, Torch and Matplotlib in order in Chrome. The probe checks that heavier packages stay unloaded until requested. To exercise the optimizer, pass the path to the original `reconstruct.py` as the first argument. The probe verifies both optimizers, 120 updates each, and their final losses.
+
+The totals cover the execution worker's resource response bodies. They exclude the editor, ty, page assets and HTTP headers. Chrome hides the Torch wheel's encoded size, so the probe uses its HTTP Content-Length and reports that substitution. These measurements describe payload sizes. A warm cache changes the bytes transferred over the network.
