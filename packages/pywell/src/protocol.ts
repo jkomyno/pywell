@@ -1,6 +1,5 @@
 export type Request = {
   id: number
-  python?: '3.14' | '3.15'
   indexURL?: string
   torchURL?: string
   collectFiles?: boolean

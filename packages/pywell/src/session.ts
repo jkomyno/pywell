@@ -5,9 +5,7 @@ export interface PythonSessionOptions {
   timeoutMs?: number
   /** Return a fresh dedicated worker on each call. The session owns its lifetime. */
   createWorker?: () => Worker
-  /** Python version of the runtime. Defaults to 3.14. */
-  python?: Request['python']
-  /** Base directory for the Pyodide distribution. */
+  /** Mirror of the Pyodide 314.0.2 distribution. */
   indexURL?: string
   /** Optional mirror of the supported PyTorch wheel. */
   torchURL?: string
@@ -39,7 +37,7 @@ function defaultWorker(): Worker {
 
 /** Runs and installs share one interpreter and execute in submission order. */
 export function createPythonSession(options: PythonSessionOptions = {}): PythonSession {
-  const { timeoutMs = 120_000, createWorker = defaultWorker, python, indexURL, torchURL } = options
+  const { timeoutMs = 120_000, createWorker = defaultWorker, indexURL, torchURL } = options
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new RangeError('timeoutMs must be an integer between 1 and 2147483647')
   }
@@ -123,9 +121,9 @@ export function createPythonSession(options: PythonSessionOptions = {}): PythonS
   }
 
   return {
-    run: (source) => submit({ type: 'run', id: nextId++, python, indexURL, torchURL, source }),
+    run: (source) => submit({ type: 'run', id: nextId++, indexURL, torchURL, source }),
     install: (requirements) =>
-      submit({ type: 'install', id: nextId++, python, indexURL, torchURL, requirements: [...requirements] }),
+      submit({ type: 'install', id: nextId++, indexURL, torchURL, requirements: [...requirements] }),
     reset() {
       stop(new DOMException('Python session was reset', 'AbortError'))
     },

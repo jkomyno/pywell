@@ -38,7 +38,7 @@ interface EditorOptions {
 }
 
 export function createEditor({ parent, checks, position, source, onRun }: EditorOptions) {
-  let analyzer = createAnalyzer()
+  const analyzer = createAnalyzer()
   let timer = 0
   let revision = 0
 
@@ -170,12 +170,6 @@ export function createEditor({ parent, checks, position, source, onRun }: Editor
     setSource(doc: string) {
       view.setState(EditorState.create({ doc, extensions }))
       updatePosition(view.state)
-      queueCheck()
-    },
-    setPython(python: '3.14' | '3.15') {
-      analyzer.close()
-      analyzer = createAnalyzer({ python })
-      view.dispatch({ effects: closeHoverTooltips })
       queueCheck()
     },
     async setFiles(files: Record<string, string>) {

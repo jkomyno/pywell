@@ -4,8 +4,6 @@ import type { Diagnostic } from './workspace.js'
 export type { Diagnostic } from './workspace.js'
 
 export interface AnalyzerOptions {
-  /** Language version for ty. Defaults to 3.14. */
-  python?: '3.14' | '3.15'
   /** Python sources and stubs keyed by relative import path, e.g. demo/__init__.pyi. */
   files?: Record<string, string>
   /** Supply a dedicated worker running pywell/analysis-worker. */
@@ -26,7 +24,7 @@ function defaultWorker(): Worker {
   return new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
 }
 
-export function createAnalyzer({ createWorker = defaultWorker, files, python }: AnalyzerOptions = {}): Analyzer {
+export function createAnalyzer({ createWorker = defaultWorker, files }: AnalyzerOptions = {}): Analyzer {
   const pending = new Map<number, (reply: Reply) => void>()
   let worker: Worker | undefined
   let installed = { ...files }
@@ -65,14 +63,14 @@ export function createAnalyzer({ createWorker = defaultWorker, files, python }: 
     return new Promise((resolve, reject) => {
       if (closed) throw new Error('Analyzer is closed')
       const id = ++nextId
-      const init = worker ? undefined : { python, files: installed }
+      const initialFiles = worker ? undefined : installed
       worker ??= start()
       pending.set(id, (reply) => {
         if (reply.type === 'error') reject(new Error(reply.message))
         else resolve(reply)
       })
       try {
-        worker.postMessage({ id, init, ...query } satisfies Request)
+        worker.postMessage({ id, initialFiles, ...query } satisfies Request)
       } catch (error) {
         stop(String(error))
       }

@@ -1,3 +1,4 @@
+import { pythonVersion } from '../distribution.js'
 import { Position, PositionEncoding, Severity, Workspace, type FileHandle } from 'ty_wasm'
 
 export interface Diagnostic {
@@ -36,7 +37,7 @@ export class TyWorkspace {
   private source = ''
   private lines = [0]
 
-  constructor(pythonVersion: '3.14' | '3.15' = '3.14') {
+  constructor() {
     this.workspace = new Workspace(root, PositionEncoding.Utf16, {
       environment: { 'python-version': pythonVersion },
     })

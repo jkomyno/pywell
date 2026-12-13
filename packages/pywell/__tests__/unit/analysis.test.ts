@@ -32,7 +32,7 @@ describe('Python analysis', () => {
   })
 
   it('rechecks the same buffer after supplying, changing or removing package stubs', ({ onTestFinished }) => {
-    const analyzer = new TyWorkspace('3.15')
+    const analyzer = new TyWorkspace()
     onTestFinished(() => analyzer.close())
     const source = 'from demo import double\nresult = double(2)'
     const index = source.indexOf('result')
@@ -96,7 +96,7 @@ it('correlates concurrent queries, recovers from startup errors and closes pendi
   await expect(pending).rejects.toThrow('engine stopped')
   expect(first.stopped).toBe(true)
   const retry = analyzer.check('import pkg')
-  expect(workers[1].requests[0].init?.files).toEqual({ 'pkg.pyi': 'x: int' })
+  expect(workers[1].requests[0].initialFiles).toEqual({ 'pkg.pyi': 'x: int' })
   analyzer.close()
   await expect(retry).rejects.toThrow('closed')
   await expect(analyzer.check('pass')).rejects.toThrow('closed')

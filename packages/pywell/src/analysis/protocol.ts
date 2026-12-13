@@ -7,7 +7,7 @@ export type Query =
 
 export type Request = Query & {
   id: number
-  init?: { python?: '3.14' | '3.15'; files?: Record<string, string> }
+  initialFiles?: Record<string, string>
 }
 
 export type Reply = { id: number } & (

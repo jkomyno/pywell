@@ -45,7 +45,7 @@ print(humanize.naturalsize(1048576, binary=True))
 
 [Micropip](https://micropip.pyodide.org/) resolves requirements in the active interpreter. Use pure Python wheels or native wheels built for that interpreter's WebAssembly ABI. Linux wheels, native builds from source, and uv lockfiles are unsupported. Reset before changing an already loaded version. Installing a package can execute third-party code.
 
-The default `python: '3.14'` supports the experimental CPU build of Torch 2.13, NumPy and Matplotlib. Use `python: '3.15'` for a Pyodide preview with NumPy and a smaller package index. Torch and Matplotlib require 3.14. The interpreter and wheels download on demand. To self-host, set `indexURL` to a matching Pyodide directory and `torchURL` to a mirror of the pinned Torch wheel. Use absolute or root-relative URLs.
+Execution and type checking target Python 3.14. The interpreter, NumPy, Matplotlib and experimental CPU build of Torch 2.13 download on demand. To self-host, set `indexURL` to a mirror of Pyodide 314.0.2 and `torchURL` to a mirror of the pinned Torch wheel. Use absolute or root-relative URLs. The worker rejects indexes for other Python minor versions or WebAssembly ABIs.
 
 ## Check types in an editor
 
@@ -62,7 +62,7 @@ try {
 }
 ```
 
-Offsets and diagnostic ranges use UTF-16 code units. Pass the same `python` version to both workers. Use `files` or `setFiles` for a map of import-relative paths to Python source or stubs, such as `demo/__init__.pyi`. Each `setFiles` replaces the previous map. Merge incremental `onFiles` events from the Python session and clear the map when the interpreter resets.
+Offsets and diagnostic ranges use UTF-16 code units. Use `files` or `setFiles` for a map of import-relative paths to Python source or stubs, such as `demo/__init__.pyi`. Each `setFiles` replaces the previous map. Merge incremental `onFiles` events from the Python session and clear the map when the interpreter resets.
 
 Type acquisition reads installed stubs and typed sources. Each update is limited to 256 files and 3 MB. Large libraries can have incomplete types. Unresolved imports appear as information. The checker uses the unofficial `ty_wasm@0.0.0` build of [Astral's bindings](https://github.com/astral-sh/ruff/tree/258ca11050a1b4dca1cc2ed8698261333404b866/crates/ty_wasm).
 

@@ -391,19 +391,6 @@ input::placeholder {
     gap: 0.625rem;
     padding: 0.875rem 0;
   }
-  .subtitle {
-    display: block;
-    margin-left: auto;
-    padding: 0;
-    border: 0;
-    font-size: 0.8125rem;
-  }
-  .actions {
-    width: 100%;
-  }
-  #python {
-    flex: 1;
-  }
   .primary {
     min-width: 4.5rem;
   }

@@ -14,11 +14,8 @@ const runLabel = element('run-label')
 const output = element('output')
 const status = element('status')
 const example = element<HTMLSelectElement>('example')
-const python = element<HTMLSelectElement>('python')
 const requirement = element<HTMLInputElement>('requirement')
 const install = element<HTMLButtonElement>('install')
-const hint = element('package-hint')
-const defaultHint = hint.textContent
 const files = new Map<string, string>()
 const drafts = new Map(examples.map(({ id, source }) => [id, source]))
 let selected = examples[0].id
@@ -68,33 +65,24 @@ function append(text: string, stream: 'stdout' | 'stderr') {
   }
 }
 
-function version() {
-  return python.value === '3.15' ? '3.15' : '3.14'
-}
-
-function startSession() {
-  return createPythonSession({
-    python: version(),
-    onOutput: ({ stream, text }) => append(text, stream),
-    onStatus: (message) => report(message, 'busy'),
-    onFiles(incoming) {
-      for (const [path, source] of Object.entries(incoming)) files.set(path, source)
-      void editor.setFiles(Object.fromEntries(files))
-    },
-    onFigure(png) {
-      const image = document.createElement('img')
-      image.alt = 'Python plot'
-      image.src = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
-      image.addEventListener('load', () => image.scrollIntoView({ block: 'nearest' }))
-      output.append(image)
-    },
-  })
-}
-
-let session = startSession()
+const session = createPythonSession({
+  onOutput: ({ stream, text }) => append(text, stream),
+  onStatus: (message) => report(message, 'busy'),
+  onFiles(incoming) {
+    for (const [path, source] of Object.entries(incoming)) files.set(path, source)
+    void editor.setFiles(Object.fromEntries(files))
+  },
+  onFigure(png) {
+    const image = document.createElement('img')
+    image.alt = 'Python plot'
+    image.src = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
+    image.addEventListener('load', () => image.scrollIntoView({ block: 'nearest' }))
+    output.append(image)
+  },
+})
 
 function setBusy(busy: boolean) {
-  install.disabled = example.disabled = python.disabled = busy
+  install.disabled = example.disabled = busy
   runLabel.textContent = busy ? 'Stop' : 'Run'
   run.toggleAttribute('data-busy', busy)
   run.title = busy ? 'Stop and reset the Python session' : 'Run main.py'
@@ -151,19 +139,6 @@ example.addEventListener('change', () => {
   editor.setSource(drafts.get(selected) ?? '')
   clearOutput()
   report('Idle')
-})
-
-python.addEventListener('change', () => {
-  session.close()
-  session = startSession()
-  files.clear()
-  editor.setPython(version())
-  clearOutput()
-  report('Session reset')
-  hint.textContent =
-    python.value === '3.15'
-      ? 'Preview supports NumPy and pure Python wheels. Use 3.14 for PyTorch and Matplotlib.'
-      : defaultHint
 })
 
 element('packages').addEventListener('submit', (event) => {

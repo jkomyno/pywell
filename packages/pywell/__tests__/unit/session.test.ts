@@ -23,20 +23,18 @@ describe('createPythonSession', () => {
     const worker = new TestWorker()
     const createWorker = vi.fn(() => worker)
     const mirrors = { indexURL: '/python/', torchURL: '/torch.whl' }
-    const session = createPythonSession({ createWorker, python: '3.15', ...mirrors })
+    const session = createPythonSession({ createWorker, ...mirrors })
     expect(createWorker).not.toHaveBeenCalled()
     const setup = session.run('count = 1')
     const packages = ['numpy']
     const install = session.install(packages)
     packages.push('matplotlib')
     const run = session.run('print(count)')
-    expect(worker.requests).toEqual([
-      expect.objectContaining({ type: 'run', source: 'count = 1', python: '3.15', ...mirrors }),
-    ])
+    expect(worker.requests).toEqual([expect.objectContaining({ type: 'run', source: 'count = 1', ...mirrors })])
     worker.send({ id: worker.requests[0].id, type: 'done' })
     await setup
     expect(worker.requests).toHaveLength(2)
-    expect(worker.requests[1]).toMatchObject({ type: 'install', requirements: ['numpy'], python: '3.15', ...mirrors })
+    expect(worker.requests[1]).toMatchObject({ type: 'install', requirements: ['numpy'], ...mirrors })
     worker.send({ id: worker.requests[1].id, type: 'done' })
     await install
     expect(worker.requests[2]).toMatchObject({ type: 'run', source: 'print(count)' })

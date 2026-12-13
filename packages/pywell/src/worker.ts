@@ -1,7 +1,7 @@
 import type { Lockfile } from 'pyodide'
 import type { PyDict, PyProxy } from 'pyodide/ffi'
 import { createOutput } from './output.js'
-import { distributionURL, withTorch } from './distribution.js'
+import { distributionURL, pythonVersion, withTorch } from './distribution.js'
 import type { Reply, Request } from './protocol.js'
 
 const worker: DedicatedWorkerGlobalScope = self as unknown as DedicatedWorkerGlobalScope
@@ -23,8 +23,8 @@ async function get(url: URL) {
 }
 
 async function boot(request: Request) {
-  const indexURL = distributionURL(request, worker.location.href)
-  status(`Loading Python ${request.python ?? '3.14'}…`)
+  const indexURL = distributionURL(request.indexURL, worker.location.href)
+  status(`Loading Python ${pythonVersion}…`)
   const lockFileContents = get(new URL('pyodide-lock.json', indexURL)).then(async (response) => {
     const lock: Lockfile = await response.json()
     return withTorch(lock, request.torchURL && new URL(request.torchURL, worker.location.href).href)

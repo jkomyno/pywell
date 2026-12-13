@@ -6,12 +6,11 @@ const lock: Lockfile = {
   info: { abi_version: '2026_0', python: '3.14.0', version: '314.0.2', platform: 'emscripten_5_0_3', arch: 'wasm32' },
   packages: {},
 }
-describe('runtime distributions', () => {
-  it('resolves a mirror directory and selects a pinned default per Python minor', () => {
+describe('runtime distribution', () => {
+  it('uses Pyodide 314.0.2 or a host mirror', () => {
     const base = 'https://example.org/assets/worker.js'
-    expect(distributionURL({ indexURL: '/static/runtime' }, base)).toBe('https://example.org/static/runtime/')
-    expect(distributionURL({}, base)).toContain('/v314.0.2/full/')
-    expect(distributionURL({ python: '3.15' }, base)).toContain('/v315.0.0a3/full/')
+    expect(distributionURL('/static/runtime', base)).toBe('https://example.org/static/runtime/')
+    expect(distributionURL(undefined, base)).toContain('/v314.0.2/full/')
   })
   it('keeps the Torch digest and native dependencies on a mirror', () => {
     const file = 'https://example.org/torch.whl'
@@ -26,9 +25,9 @@ describe('runtime distributions', () => {
     expect(withTorch(distribution)).toBe(distribution)
     expect(lock.packages).toEqual({})
   })
-  it('never supplies a cp314 wheel to an incompatible runtime', () => {
-    for (const info of [{ abi_version: '2026_5' }, { python: '3.15.2' }]) {
-      expect(withTorch({ ...lock, info: { ...lock.info, ...info } }).packages).toEqual({})
+  it('rejects incompatible mirrors even when they already supply Torch', () => {
+    for (const info of [{ abi_version: '2026_5' }, { python: '3.13.2' }]) {
+      expect(() => withTorch({ ...withTorch(lock), info: { ...lock.info, ...info } })).toThrow('Expected Python 3.14')
     }
   })
 })
