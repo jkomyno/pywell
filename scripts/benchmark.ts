@@ -25,26 +25,33 @@ async function measure(preload: boolean, method: (typeof optimizers)[number]) {
     async function inspect() {
       const { output } = await run(`import json, sys
 from js import performance
-print(json.dumps({"imported": "torch" in sys.modules, "requests": [
+print(json.dumps({"imported": "torch" in sys.modules, "marked": "benchmark_marker" in globals(), "requests": [
     r.duration for r in performance.getEntriesByType("resource") if r.name.split("/")[-1].startswith("torch-")]}))`)
-      const state: { imported: boolean; requests: number[] } = JSON.parse(output)
+      const state: { imported: boolean; marked: boolean; requests: number[] } = JSON.parse(output)
       return state
     }
 
     async function sample(stage: 'cold' | 'warm' | 'cached') {
       const { elapsed: prepare } = await perform('session.prepare()')
+      const warm = stage === 'warm'
+      let clear = 0
+      if (warm) {
+        assert((await inspect()).marked)
+        clear = (await perform('session.clearGlobals()')).elapsed
+      }
       const before = await inspect()
-      assert.equal(before.imported, stage === 'warm')
-      assert.equal(before.requests.length, stage === 'warm' || preload ? 1 : 0)
-      await run(`import os;os.environ['PYTORCH_PLAYGROUND_OPTIMIZER']='${method}'`)
+      assert(!before.marked)
+      assert.equal(before.imported, warm)
+      assert.equal(before.requests.length, warm || preload ? 1 : 0)
+      await run(`import os;os.environ['PYTORCH_PLAYGROUND_OPTIMIZER']='${method}';benchmark_marker=1`)
       const { elapsed: optimizer, output } = await run(source)
       const { steps, loss } = verifyOptimizer(output)
       const { requests } = await inspect()
       assert.equal(requests.length, 1)
       console.log(
         `${preload ? 'preload' : 'lazy'} ${method} ${stage}:`,
-        `prepare ${ms(prepare)}, optimizer ${ms(optimizer)}, total ${ms(prepare + optimizer)},`,
-        stage === 'warm' ? 'no Torch request,' : `Torch request ${ms(requests[0])},`,
+        `prepare ${ms(prepare)}, optimizer ${ms(optimizer)}, total ${ms(prepare + clear + optimizer)},`,
+        warm ? `clearGlobals ${clear.toFixed(1)} ms,` : `Torch request ${ms(requests[0])},`,
         `${steps} steps, final loss ${loss}`,
       )
     }

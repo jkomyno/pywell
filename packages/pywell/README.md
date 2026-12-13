@@ -45,7 +45,7 @@ Mirrors and SHA-256 checks apply as usual. Unknown names, wheel URLs and failed 
 
 ## Reuse a warm interpreter
 
-`clearGlobals()` gives later runs an empty `__main__` namespace. It waits its turn in the queue. Installed packages and loaded modules stay, so importing Torch again is immediate. Changes to module state, files, environment variables and background tasks also stay. Use `reset()` for a clean interpreter.
+`clearGlobals()` gives later runs an empty `__main__` namespace. It waits its turn in the queue. Installed packages and loaded modules stay, so importing Torch again is immediate. Changes to module state, files, environment variables and background tasks also stay. Python can free large objects from the old namespace later, during automatic garbage collection. Use `reset()` for a clean interpreter.
 
 ## Reproduce an environment
 

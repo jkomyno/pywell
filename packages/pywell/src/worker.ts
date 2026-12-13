@@ -72,8 +72,9 @@ async function perform(state: Awaited<ReturnType<typeof boot>>, request: Request
     const previous = state.main
     state.main = py.runPython('fresh_main()', { globals })
     previous.destroy()
-    // Functions and classes form cycles with their namespace, which can hold large arrays.
-    py.runPython('gc.collect()', { globals })
+    // Functions form cycles with their namespace. A full collection also scans every loaded module, which
+    // took half of a warm Torch run. Free young cycles now and leave older ones to automatic collection.
+    py.runPython('gc.collect(0)', { globals })
     return
   }
   if (request.type === 'project') {

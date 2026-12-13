@@ -46,7 +46,7 @@ pnpm measure:startup path/to/reconstruct.py
 The benchmark compares the lazy default with `preload: ['torch']` for AdamW and SGD. Each combination gets a new Chrome profile and three samples:
 
 - **cold**: empty browser cache and a new worker
-- **warm**: the same interpreter again, with Torch already imported
+- **warm**: the same interpreter after `clearGlobals()`, with Torch still imported
 - **cached**: a new worker in the same profile, after a session reset
 
-Each line reports `prepare()`, the optimizer run and their sum. It also shows the duration of the Torch request, which helps tell whether Chrome reused its cached wheel. Every run must complete 120 steps with a final loss below 0.01. The benchmark downloads the runtime and Torch four times. Results are single samples and depend on the network and machine.
+Each line reports `prepare()`, the optimizer run and their sum. Warm lines also report `clearGlobals()` and include it in the sum. Other lines show the duration of the Torch request, which helps tell whether Chrome reused its cached wheel. Every run must complete 120 steps with a final loss below 0.01. The benchmark downloads the runtime and Torch four times. Results are single samples and depend on the network and machine.
