@@ -1,6 +1,9 @@
 # pywell
 
 [![CI](https://github.com/jkomyno/pywell/actions/workflows/ci.yaml/badge.svg)](https://github.com/jkomyno/pywell/actions/workflows/ci.yaml)
+[![npm version](https://img.shields.io/npm/v/pywell?color=blue)](https://www.npmjs.com/package/pywell)
+[![npm downloads](https://img.shields.io/npm/dm/pywell?color=blue)](https://npm.chart.dev/pywell)
+[![install size](https://badgen.net/packagephobia/install/pywell?color=blue)](https://packagephobia.com/result?p=pywell)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Run Python 3.14 in the browser with type inference, on-demand packages and hard timeouts.
@@ -13,6 +16,10 @@ Run Python 3.14 in the browser with type inference, on-demand packages and hard 
 - **On-demand packages** load NumPy, Matplotlib and an experimental CPU build of PyTorch. Install additional packages from Python requirements or inline script metadata.
 - **Editor assistance** uses [ty](https://github.com/astral-sh/ty) for inferred types, diagnostics, completions and quick fixes.
 - **Offline reruns** reuse the app and Python files the browser has already stored.
+
+```sh
+pnpm add pywell
+```
 
 ```ts
 import { createPythonSession } from 'pywell'
@@ -29,7 +36,7 @@ try {
 }
 ```
 
-Pywell is in pre-release. [Run the playground](./CONTRIBUTING.md#set-up) or [install a local tarball](./CONTRIBUTING.md#use-the-sdk) until the first npm release. The [package README](./packages/pywell#readme) covers bundler setup and the full API.
+See the [package README](./packages/pywell#readme) for bundler setup and the full API, or [run the playground locally](./CONTRIBUTING.md#set-up).
 
 ## How it works
 

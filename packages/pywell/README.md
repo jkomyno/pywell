@@ -1,6 +1,9 @@
 # pywell
 
 [![CI](https://github.com/jkomyno/pywell/actions/workflows/ci.yaml/badge.svg)](https://github.com/jkomyno/pywell/actions/workflows/ci.yaml)
+[![npm version](https://img.shields.io/npm/v/pywell?color=blue)](https://www.npmjs.com/package/pywell)
+[![npm downloads](https://img.shields.io/npm/dm/pywell?color=blue)](https://npm.chart.dev/pywell)
+[![install size](https://badgen.net/packagephobia/install/pywell?color=blue)](https://packagephobia.com/result?p=pywell)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/jkomyno/pywell/blob/main/LICENSE)
 
 Run Python 3.14 in the browser with type inference, on-demand packages and hard timeouts.
@@ -12,12 +15,7 @@ Run Python 3.14 in the browser with type inference, on-demand packages and hard 
 - **Install packages** as you need them. Load NumPy, Matplotlib or the experimental PyTorch CPU wheel on first import.
 - **Reuse environments** with pinned package versions, integrity checks and optional offline caching.
 
-> [!NOTE]
-> Pywell is in pre-release and its API can change. Until the first npm release, [build the package from source](https://github.com/jkomyno/pywell/blob/main/CONTRIBUTING.md#use-the-sdk).
-
 ## Set up
-
-After the first release, install Pywell from npm.
 
 ```sh
 pnpm add pywell
