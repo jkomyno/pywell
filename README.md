@@ -22,7 +22,7 @@ const python = createPythonSession({
 })
 
 try {
-  await python.run('import numpy as np\\nx = np.arange(5)')
+  await python.run('import numpy as np\nx = np.arange(5)')
   await python.run('print(x.sum())') // 10
 } finally {
   python.close()
