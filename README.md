@@ -14,6 +14,12 @@ pnpm dev
 
 Open the local URL that Vite prints. The type checker starts when you first hover over, focus or check the editor, or switch examples. Hover over `temperatures` to see its inferred type. Select **Type error** and open the diagnostic to see its quick fixes. Completions appear as you type and can add imports. Typing a call shows its signature, which Ctrl/⌘ Shift Space also opens. F12 jumps to a definition in `main.py` or previews one from a library. Select **Inline dependencies** and run the example to install a pinned wheel and recheck its imports. NumPy, Matplotlib and Torch have [preview types](packages/pywell/README.md#preview-types-before-installation) before you run anything. Diagnostics for other well-known missing packages offer to install the pinned version. Reset the session to clear packages and Python globals.
 
+### Visual autograd
+
+Open [the live training example](http://localhost:5173/?run=autograd) with the dev server running on port 5173. [One PyTorch neuron](apps/playground/src/autograd.py) learns a curve from nine points. Read the top graph from left to right for the forward pass and from right to left for the gradients of the initial prediction error. The bottom charts show the fit and the training loss. Edit the learning rate and press **Run** to compare.
+
+The example prints its values and gradients as a final `@autograd` JSON line. The playground draws the graph and loads Plotly.js Basic for the curves. Python needs only Torch. The `run` query parameter accepts only a bundled example ID. An unknown ID leaves the default editor idle.
+
 ## Browser runtime
 
 Pywell runs CPython 3.14.2 through [Pyodide 314.0.2](https://cdn.jsdelivr.net/pyodide/v314.0.2/full/pyodide-lock.json). NumPy 2.4.3, Matplotlib 3.10.8 and an experimental [PyTorch 2.13.0 CPU wheel](https://github.com/mmtftr/pyodide-pytorch/releases/tag/torch-2.13.0-pyodide-314.0.2-r7) download on demand. The worker registers the wheel and its SHA-256 in the package index. No Linux kernel or CPU emulator is involved.
@@ -35,6 +41,8 @@ Publish the hashed directory unchanged. Use its URL in every session.
 ```ts
 const python = createPythonSession({ indexURL: '/python/pyodide-314.0.2-<hash>/' })
 ```
+
+For the playground, set `VITE_PYWELL_INDEX_URL` to the same URL when running `pnpm dev` or `pnpm build`. The app and its service worker will use that mirror.
 
 **Serving.** Send `.mjs` as `text/javascript` and `.wasm` as `application/wasm`. The name changes with the contents, so `Cache-Control: public, max-age=31536000, immutable` is safe. A different origin must allow CORS. Check that your host serves filenames that contain `+`, such as the Torch wheel. Pass the same `indexURL` to [`serveOffline`](packages/pywell/README.md#rerun-offline).
 

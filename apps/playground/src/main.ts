@@ -19,7 +19,10 @@ const install = element<HTMLButtonElement>('install')
 const files = new Map<string, string>()
 const installed = new Set<string>()
 const drafts = new Map(examples.map(({ id, source }) => [id, source]))
-let selected = examples[0].id
+const runId = new URLSearchParams(location.search).get('run')
+const linked = examples.find(({ id }) => id === runId)
+const initial = linked ?? examples[0]
+let selected = initial.id
 let active: Promise<void> | undefined
 
 if (/Mac|iPhone|iPad/.test(navigator.platform)) {
@@ -28,12 +31,13 @@ if (/Mac|iPhone|iPad/.test(navigator.platform)) {
 }
 
 for (const { id, label } of examples) example.add(new Option(label, id))
+example.value = selected
 
 const editor = createEditor({
   parent: element('editor'),
   checks: element<HTMLButtonElement>('checks'),
   position: element('position'),
-  source: examples[0].source,
+  source: initial.source,
   onRun: () => void execute(),
   canInstall: (requirement) => !installed.has(requirement),
   onInstall: (requirement) => void execute(requirement),
@@ -46,7 +50,10 @@ function report(message: string, state: 'idle' | 'busy' | 'success' | 'error' = 
 
 let scrollFrame = 0
 let remaining = 0
+let disposeChart: (() => void) | undefined
 function clearOutput() {
+  disposeChart?.()
+  disposeChart = undefined
   remaining = 128_000
   for (const image of output.querySelectorAll('img')) URL.revokeObjectURL(image.src)
   output.replaceChildren()
@@ -69,6 +76,7 @@ function append(text: string, stream: 'stdout' | 'stderr') {
 }
 
 const session = createPythonSession({
+  indexURL: import.meta.env.VITE_PYWELL_INDEX_URL,
   onOutput: ({ stream, text }) => append(text, stream),
   onStatus: (message) => report(message, 'busy'),
   onFiles(incoming) {
@@ -107,6 +115,29 @@ function reset(message: string) {
   report(message)
 }
 
+// Read the final line after stdout chunks have been joined, even when a write split the JSON.
+async function showTraining() {
+  const text = output.textContent
+  const result = /(?:^|\n)@autograd ([^\n]+)\n?$/.exec(text)
+  if (!result) return
+  const host = document.createElement('div')
+  // Trim just the final line, keeping previous messages, errors and figures.
+  let trim = text.length - result.index
+  for (const chunk of Array.from(output.querySelectorAll('span')).reverse()) {
+    if (trim <= 0) break
+    const length = chunk.textContent.length
+    if (length <= trim) chunk.remove()
+    else chunk.textContent = chunk.textContent.slice(0, -trim)
+    trim -= length
+  }
+  output.append(host)
+  const { renderAutograd } = await import('./autograd')
+  if (!host.isConnected) return
+  const dispose = await renderAutograd(host, result[1])
+  if (host.isConnected) disposeChart = dispose
+  else dispose()
+}
+
 async function execute(pkg?: string) {
   if (active) return
   clearOutput()
@@ -125,6 +156,10 @@ async function execute(pkg?: string) {
       if (requirement.value.trim() === pkg) requirement.value = ''
     } else if (!output.hasChildNodes()) {
       append('Finished without output.\n', 'stdout')
+    }
+    if (!pkg && selected === 'autograd') {
+      await showTraining()
+      if (active !== job) return
     }
     report(pkg ? 'Installed' : 'Completed', 'success')
   } catch (error) {
@@ -166,6 +201,8 @@ window.addEventListener('pagehide', (event) => {
   session.close()
   editor.destroy()
 })
+
+if (linked) void execute()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   // Offline reruns are optional, so a blocked registration only logs a warning.

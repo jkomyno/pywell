@@ -43,7 +43,7 @@ describe('preview stubs', () => {
   })
 
   it('type the playground examples without false diagnostics', () => {
-    for (const { id, source } of examples.filter(({ id }) => id === 'plot' || id === 'torch')) {
+    for (const { id, source } of examples.filter(({ id }) => ['plot', 'torch', 'autograd'].includes(id))) {
       expect(engine.check(source), id).toEqual([])
     }
   })

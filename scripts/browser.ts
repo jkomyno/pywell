@@ -147,6 +147,28 @@ try {
   await edit('print(sys.version_info.minor)')
   await run(/^14\s*$/)
   console.log('Verified termination, Python 3.14, NumPy and error recovery')
+
+  await view.navigate(server.url.href + '?run=unknown')
+  await wait("document.querySelector('.cm-content')?.textContent.includes('celsius')")
+  assert.equal(await view.evaluate("document.querySelector('#status').textContent"), 'Idle')
+
+  await view.navigate(server.url.href + '?run=autograd')
+  await wait("document.querySelector('#example')?.value==='autograd'")
+  await wait("['success','error'].includes(document.querySelector('#status').dataset.state)", 130000)
+  const training = await view.evaluate<string>("document.querySelector('#output').innerText")
+  assert.equal(await view.evaluate("document.querySelector('#status').dataset.state"), 'success', training)
+  await wait("document.querySelectorAll('.autograd .scatterlayer .trace').length===4")
+  const graph = await view.evaluate<string>("document.querySelector('.autograd > svg').textContent")
+  assert.match(graph, /grad 1\.000/)
+  assert.match(graph, /grad -0\.471/)
+  const loss = Number(training.match(/-> (\S+)/)?.[1])
+  assert.ok(loss > 0 && loss < 1e-7, training)
+  assert.match(training, /w 1\.9998\s+b -0\.9999/)
+  await view.click('#checks')
+  await wait("document.querySelector('#checks').dataset.state==='ready'")
+  await view.click('#clear')
+  assert.equal(await view.evaluate("document.querySelector('.autograd')"), null)
+  console.log('Verified linked autograd training and plot')
 } finally {
   server.stop(true)
 }

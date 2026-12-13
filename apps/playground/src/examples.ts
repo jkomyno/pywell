@@ -1,3 +1,5 @@
+import autograd from './autograd.py?raw'
+
 export const examples = [
   {
     id: 'types',
@@ -81,4 +83,5 @@ for step in range(12):
 print(f"\\nLearned weight: {weight.item():.3f}")
 `,
   },
+  { id: 'autograd', label: 'PyTorch · Visual autograd', source: autograd },
 ]
