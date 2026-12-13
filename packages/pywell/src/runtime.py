@@ -1,4 +1,5 @@
 """Helpers evaluated once in a private namespace in the execution worker."""
+
 import io
 import json
 import re
@@ -31,22 +32,27 @@ async def install(requirements, python, load):
     if python:
         await load("packaging")
         from packaging.specifiers import SpecifierSet
+
         version = ".".join(map(str, sys.version_info[:3]))
         if not SpecifierSet(python).contains(version):
             raise RuntimeError(f"Script requires Python {python}. Current runtime is {version}.")
     if requirements:
         await load("micropip")
         import micropip
+
         await micropip.install(requirements)
 
 
 async def prepare(source, requirements_json, load):
     script = metadata(source)
-    await install(script.get("dependencies", json.loads(requirements_json)), script.get("requires-python"), load)
+    await install(
+        script.get("dependencies", json.loads(requirements_json)), script.get("requires-python"), load
+    )
 
 
 def configure_plotting(emit):
     import matplotlib.pyplot as plt
+
     if plt.get_backend().lower() == "agg":
         plt.show = lambda *, block=None: render_figures(emit)
 
@@ -67,7 +73,7 @@ def render_figures(emit):
 
 def package_files(names, limit=3_000_000, file_limit=256):
     """Copy declarations and small typed modules without importing packages."""
-    from importlib.metadata import distribution, PackageNotFoundError
+    from importlib.metadata import PackageNotFoundError, distribution
 
     candidates = {}
     for name in names:
@@ -91,7 +97,19 @@ def package_files(names, limit=3_000_000, file_limit=256):
     # top-level declarations of the package that requested it.
     def priority(path):
         root = len(path.parts) == 1 or (len(path.parts) == 2 and path.stem == "__init__")
-        return not root, path.stem != "__init__", path.suffix != ".pyi", len(path.parts)
+        # Torch re-exports its tensor factories from this generated stub. The
+        # wheel also contains an identical _VF.pyi under a different name.
+        public = str(path) in {
+            "torch/_C/_VariableFunctions.pyi",
+            "torch/_C/__init__.pyi",
+            "torch/_tensor.py",
+            "torch/optim/__init__.py",
+            "torch/optim/sgd.py",
+            "torch/optim/adamw.py",
+            "torch/optim/adam.py",
+            "torch/optim/optimizer.py",
+        }
+        return not root, not public, path.suffix != ".pyi", path.stem != "__init__", len(path.parts)
 
     files = {}
     for path in sorted(candidates.values(), key=priority):

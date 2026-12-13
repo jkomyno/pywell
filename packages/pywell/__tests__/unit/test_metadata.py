@@ -1,9 +1,9 @@
 import importlib.util
-from pathlib import Path
 import unittest
-from unittest.mock import patch
 from importlib.metadata import PackagePath
+from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("runtime", Path(__file__).parents[2] / "src/runtime.py")
 runtime = importlib.util.module_from_spec(spec)
@@ -21,10 +21,13 @@ class Metadata(unittest.TestCase):
 # ///
 print('test')"""
         for text in [source, source.replace("\n", "\r\n")]:
-            self.assertEqual(runtime.metadata(text), {
-                "requires-python": ">=3.14",
-                "dependencies": ["humanize==4.12.3", "numpy"],
-            })
+            self.assertEqual(
+                runtime.metadata(text),
+                {
+                    "requires-python": ">=3.14",
+                    "dependencies": ["humanize==4.12.3", "numpy"],
+                },
+            )
 
     def test_other_metadata(self):
         self.assertEqual(runtime.metadata("# /// example\n# other\n# ///\n"), {})
@@ -44,7 +47,14 @@ class EditorFiles(unittest.TestCase):
             dist = lookup.return_value
             dist.locate_file.side_effect = lambda name: Path(directory, name)
             dist.files = []
-            for name in ["demo/a.py", "demo/b.pyi", "demo/py.typed", "demo/tests/test.py", "extra/u.py", "main.py"]:
+            for name in [
+                "demo/a.py",
+                "demo/b.pyi",
+                "demo/py.typed",
+                "demo/tests/test.py",
+                "extra/u.py",
+                "main.py",
+            ]:
                 path = PackagePath(name)
                 path.dist = dist
                 path.locate().parent.mkdir(parents=True, exist_ok=True)
@@ -59,8 +69,10 @@ class EditorFiles(unittest.TestCase):
                 path.locate().parent.mkdir(parents=True, exist_ok=True)
                 path.locate().write_text("x: int")
                 dist.files.append(path)
-            self.assertEqual(set(runtime.package_files(["demo"], file_limit=2)),
-                             {"demo/__init__.pyi", "second/__init__.pyi"})
+            self.assertEqual(
+                set(runtime.package_files(["demo"], file_limit=2)),
+                {"demo/__init__.pyi", "second/__init__.pyi"},
+            )
 
 
 if __name__ == "__main__":
