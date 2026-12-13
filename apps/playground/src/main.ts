@@ -50,10 +50,10 @@ function report(message: string, state: 'idle' | 'busy' | 'success' | 'error' = 
 
 let scrollFrame = 0
 let remaining = 0
-let disposeChart: (() => void) | undefined
-function clearOutput() {
-  disposeChart?.()
-  disposeChart = undefined
+let training: ReturnType<typeof import('./autograd').createTraining> | undefined
+function clearOutput(keepStreaming = false) {
+  training?.clear()
+  if (!keepStreaming) training = undefined
   remaining = 128_000
   for (const image of output.querySelectorAll('img')) URL.revokeObjectURL(image.src)
   output.replaceChildren()
@@ -67,7 +67,7 @@ function append(text: string, stream: 'stdout' | 'stderr') {
   remaining -= text.length
   if (remaining <= 0) chunk.textContent += '\nOutput limit reached.'
   output.append(chunk)
-  if (!scrollFrame) {
+  if (!scrollFrame && !training) {
     scrollFrame = requestAnimationFrame(() => {
       output.scrollTop = output.scrollHeight
       scrollFrame = 0
@@ -77,7 +77,10 @@ function append(text: string, stream: 'stdout' | 'stderr') {
 
 const session = createPythonSession({
   indexURL: import.meta.env.VITE_PYWELL_INDEX_URL ?? (import.meta.env.DEV ? '/__python/' : undefined),
-  onOutput: ({ stream, text }) => append(text, stream),
+  onOutput({ stream, text }) {
+    if (training && stream === 'stdout') training.write(text)
+    else append(text, stream)
+  },
   onStatus: (message) => report(message, 'busy'),
   onFiles(incoming) {
     for (const [path, source] of Object.entries(incoming)) files.set(path, source)
@@ -106,36 +109,14 @@ function clearPackages() {
   editor.setFiles({})
 }
 
-function reset(message: string) {
+function reset(message: string, keepProgress = false) {
   active = undefined
   session.reset()
   clearPackages()
   setBusy(false)
-  clearOutput()
+  if (training && keepProgress) training.finish()
+  else clearOutput()
   report(message)
-}
-
-// Read the final line after stdout chunks have been joined, even when a write split the JSON.
-async function showTraining() {
-  const text = output.textContent
-  const result = /(?:^|\n)@autograd ([^\n]+)\n?$/.exec(text)
-  if (!result) return
-  const host = document.createElement('div')
-  // Trim just the final line, keeping previous messages, errors and figures.
-  let trim = text.length - result.index
-  for (const chunk of Array.from(output.querySelectorAll('span')).reverse()) {
-    if (trim <= 0) break
-    const length = chunk.textContent.length
-    if (length <= trim) chunk.remove()
-    else chunk.textContent = chunk.textContent.slice(0, -trim)
-    trim -= length
-  }
-  output.append(host)
-  const { renderAutograd } = await import('./autograd')
-  if (!host.isConnected) return
-  const dispose = await renderAutograd(host, result[1])
-  if (host.isConnected) disposeChart = dispose
-  else dispose()
 }
 
 async function execute(pkg?: string) {
@@ -143,11 +124,22 @@ async function execute(pkg?: string) {
   clearOutput()
   setBusy(true)
   report(pkg ? `Installing ${pkg}…` : 'Running…', 'busy')
-  const job = pkg ? session.install([pkg]) : session.run(editor.source())
+  const source = editor.source()
+  async function start() {
+    if (pkg) return session.install([pkg])
+    if (selected === 'autograd') {
+      const { createTraining } = await import('./autograd')
+      if (active !== job) return
+      training = createTraining(output, (text) => append(text, 'stdout'))
+    }
+    return session.run(source)
+  }
+  const job = start()
   active = job
   try {
     await job
     if (active !== job) return
+    training?.finish()
     if (pkg) {
       append(`Installed ${pkg}\n`, 'stdout')
       // Some packages ship no types. Check again to withdraw the offer to install them.
@@ -157,13 +149,10 @@ async function execute(pkg?: string) {
     } else if (!output.hasChildNodes()) {
       append('Finished without output.\n', 'stdout')
     }
-    if (!pkg && selected === 'autograd') {
-      await showTraining()
-      if (active !== job) return
-    }
     report(pkg ? 'Installed' : 'Completed', 'success')
   } catch (error) {
     if (active !== job) return
+    training?.finish()
     if (error instanceof DOMException && error.name === 'TimeoutError') clearPackages()
     append(error instanceof Error ? error.message : String(error), 'stderr')
     report(pkg ? 'Install failed' : 'Run failed', 'error')
@@ -189,10 +178,10 @@ element('packages').addEventListener('submit', (event) => {
   if (pkg) void execute(pkg)
 })
 
-element('clear').addEventListener('click', clearOutput)
+element('clear').addEventListener('click', () => clearOutput(Boolean(active)))
 element('inspect').addEventListener('click', editor.inspect)
 element('reset').addEventListener('click', () => reset('Session reset'))
-run.addEventListener('click', () => (active ? reset('Stopped · Session reset') : void execute()))
+run.addEventListener('click', () => (active ? reset('Stopped · Session reset', true) : void execute()))
 
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) return

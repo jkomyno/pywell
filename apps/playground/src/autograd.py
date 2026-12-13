@@ -1,4 +1,5 @@
 import json
+import time
 import torch
 
 # One neuron, y = tanh(w * x + b), learns w = 2 and b = -1 from nine points.
@@ -15,34 +16,33 @@ def forward(x, target):
     return wx, n, y, (y - target).square().mean()
 
 
-# Backpropagate through x = 1, keeping the gradient of every node.
-x = xs[6].clone().requires_grad_()
-wx, n, y, loss = forward(x, targets[6])
-for node in (wx, n, y, loss):
-    node.retain_grad()
-loss.backward()
-nodes = []
-for node in (x, w, wx, b, n, y, loss):
-    assert node.grad is not None
-    nodes.append([node.item(), node.grad.item()])
+# Trace x = 1 without adding its gradients to the training batch.
+def trace():
+    x = xs[6].clone().requires_grad_()
+    wx, n, y, loss = forward(x, targets[6])
+    graph = [x, w, wx, b, n, y, loss]
+    grads = torch.autograd.grad(loss, graph)
+    return [[node.item(), grad.item()] for node, grad in zip(graph, grads)]
 
-# Train on all nine points with plain gradient descent.
-w.grad = b.grad = None
+
+# Train on all nine points with plain gradient descent, showing every fifth step.
 before = forward(xs, targets)[2].tolist()
 losses = []
-for step in range(200):
-    loss = forward(xs, targets)[-1]
+steps, lr = 200, 2.0
+for step in range(steps + 1):
+    _, _, y, loss = forward(xs, targets)
     losses.append(loss.item())
-    loss.backward()
-    with torch.no_grad():
-        for p in (w, b):
-            assert p.grad is not None
-            p -= 2 * p.grad
-            p.grad = None
+    if step % 5 == 0 or step == steps:
+        frame = dict(step=step, steps=steps, nodes=trace(), xs=xs.tolist(), targets=targets.tolist(),
+                     before=before, after=y.tolist(), losses=losses)
+        print("@autograd " + json.dumps(frame), flush=True)
+        time.sleep(0.1)  # Slow down the display so you can follow each update.
+    if step < steps:
+        loss.backward()
+        with torch.no_grad():
+            for p in (w, b):
+                assert p.grad is not None
+                p -= lr * p.grad
+                p.grad = None
 
-_, _, y, loss = forward(xs, targets)
-losses.append(loss.item())
 print(f"loss {losses[0]:.2f} -> {losses[-1]:.1e}  w {w:.4f}  b {b:.4f}")
-result = dict(nodes=nodes, xs=xs.tolist(), targets=targets.tolist(),
-              before=before, after=y.tolist(), losses=losses)
-print("@autograd " + json.dumps(result))

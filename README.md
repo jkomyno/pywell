@@ -18,9 +18,11 @@ Open the local URL that Vite prints. The type checker starts when you first hove
 
 ### Visual autograd
 
-Open [the live training example](http://localhost:5173/?run=autograd) with the dev server running on port 5173. [One PyTorch neuron](apps/playground/src/autograd.py) learns a curve from nine points. Read the top graph from left to right for the forward pass and from right to left for the gradients of the initial prediction error. The bottom charts show the fit and the training loss. Edit the learning rate and press **Run** to compare.
+Open [the live training example](http://localhost:5173/?run=autograd) with the dev server running on port 5173. [One PyTorch neuron](apps/playground/src/autograd.py) learns a curve from nine points. Read the top graph from left to right for the forward pass and from right to left for the gradients of the squared error at `x = 1`. The bottom charts show the fit and the training loss. Edit the learning rate and press **Run** to compare.
 
-The example prints its values and gradients as a final `@autograd` JSON line. The playground draws the graph and loads Plotly.js Basic for the curves. Python needs only Torch. The `run` query parameter accepts only a bundled example ID. An unknown ID leaves the default editor idle.
+Every five steps the example prints an `@autograd` JSON line with the current values and gradients. Drag the slider or press **Pause view** to inspect a checkpoint while training continues. **Follow live** jumps to the latest step. After training finishes or you press **Stop**, replay the available checkpoints without running Python again. Remove the short `time.sleep` to train at full speed.
+
+The playground draws the graph and loads Plotly.js Basic for the curves. Python needs only Torch. The `run` query parameter accepts only a bundled example ID. An unknown ID leaves the default editor idle.
 
 ## Browser runtime
 
