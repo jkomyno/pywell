@@ -1,119 +1,5 @@
 import Plotly from 'plotly.js-basic-dist-min'
 
-function numbers(value: unknown, length?: number): number[] {
-  if (
-    !Array.isArray(value) ||
-    !value.length ||
-    !value.every(Number.isFinite) ||
-    (length !== undefined && value.length !== length)
-  ) {
-    throw new Error('Expected a list of finite numbers from the autograd example.')
-  }
-  return value
-}
-
-const positions = [
-  ['x', 47, 44],
-  ['w', 47, 132],
-  ['w · x', 149, 88],
-  ['b', 149, 174],
-  ['n = w·x + b', 251, 131],
-  ['tanh(n)', 353, 131],
-  ['loss(x)', 455, 131],
-] as const
-
-// Only validated numbers from Python enter the drawing. The labels and geometry are fixed.
-function format(value: number) {
-  return value && Math.abs(value) < 0.001 ? value.toExponential(1) : value.toFixed(3)
-}
-
-function graph(nodes: unknown) {
-  if (!Array.isArray(nodes) || nodes.length !== positions.length) throw new Error('Expected seven autograd nodes.')
-  const boxes = positions.map(([label, x, y], i) => {
-    const [value, grad] = numbers(nodes[i], 2)
-    return `<g transform="translate(${x} ${y})" text-anchor="middle">
-      <rect x="-41" y="-31" width="82" height="62" rx="5" fill="#fffaf4" stroke="#cbbdad"/>
-      <text y="-13" font-weight="bold">${label}</text>
-      <text y="4">${format(value)}</text>
-      <text y="21" fill="#ab4400">grad ${format(grad)}</text>
-    </g>`
-  })
-  return `<svg viewBox="0 0 502 214" role="img" aria-label="Values and loss gradients at the selected training step" font-size="12" fill="#342c26">
-    <defs><marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#706256"/></marker></defs>
-    <g stroke="#706256" stroke-width="1.4" marker-end="url(#tip)">
-      <path d="M88 44L112 57"/><path d="M88 132L112 119"/>
-      <path d="M190 88L214 100"/><path d="M190 174L214 162"/>
-      <path d="M292 131H311"/><path d="M394 131H413"/>
-    </g>${boxes.join('')}</svg>`
-}
-
-function parseFrame(json: string) {
-  const data: Record<string, unknown> = JSON.parse(json)
-  const { step, steps } = data
-  if (
-    typeof step !== 'number' ||
-    !Number.isSafeInteger(step) ||
-    typeof steps !== 'number' ||
-    !Number.isSafeInteger(steps) ||
-    step < 0 ||
-    step > steps
-  )
-    throw new Error('Invalid training step')
-  const xs = numbers(data.xs)
-  return {
-    step,
-    steps,
-    xs,
-    losses: numbers(data.losses, step + 1),
-    diagram: graph(data.nodes),
-    targets: numbers(data.targets, xs.length),
-    before: numbers(data.before, xs.length),
-    after: numbers(data.after, xs.length),
-  }
-}
-
-type Frame = ReturnType<typeof parseFrame>
-
-function draw(chart: HTMLElement, data: Frame) {
-  const { xs, losses } = data
-  const axis = { gridcolor: '#ded6cb', zeroline: false, fixedrange: true }
-  return Plotly.react(
-    chart,
-    [
-      {
-        x: xs,
-        y: data.targets,
-        mode: 'markers',
-        name: 'Target',
-        marker: { color: '#342c26', size: 8 },
-      },
-      {
-        x: xs,
-        y: data.before,
-        mode: 'lines',
-        name: 'Before',
-        line: { color: '#776b62', dash: 'dash' },
-      },
-      { x: xs, y: data.after, mode: 'lines', name: 'Fit', line: { color: '#ab4400', width: 3 } },
-      { y: losses, xaxis: 'x2', yaxis: 'y2', mode: 'lines', name: 'Loss', line: { color: '#206844' } },
-    ],
-    {
-      height: 216,
-      uirevision: 1,
-      margin: { t: 8, b: 32, l: 29, r: 8 },
-      paper_bgcolor: 'transparent',
-      plot_bgcolor: 'transparent',
-      font: { family: 'system-ui', size: 11, color: '#342c26' },
-      legend: { orientation: 'h', y: 1.04, x: 0.5, xanchor: 'center', yanchor: 'bottom' },
-      xaxis: { ...axis, domain: [0, 0.4], title: { text: 'Input x', standoff: 3 } },
-      yaxis: { ...axis, anchor: 'x' },
-      xaxis2: { ...axis, domain: [0.6, 1], range: [0, data.steps], title: { text: 'Training step', standoff: 3 } },
-      yaxis2: { ...axis, anchor: 'x2', type: 'log', range: [-10, 1], dtick: 2, exponentformat: 'power' },
-    },
-    { responsive: true, displayModeBar: false },
-  )
-}
-
 export function createTraining(output: HTMLElement, print: (text: string) => void) {
   const panel = document.createElement('div')
   panel.className = 'autograd'
@@ -126,36 +12,67 @@ export function createTraining(output: HTMLElement, print: (text: string) => voi
   const slider = document.createElement('input')
   slider.type = 'range'
   slider.setAttribute('aria-label', 'Training step')
-  const diagram = document.createElement('div')
-  diagram.className = 'trace-graph'
   const chart = document.createElement('div')
   toolbar.append(step, loss, control, slider)
-  panel.append(toolbar, diagram, chart)
+  panel.append(toolbar, chart)
 
-  const frames: Frame[] = []
+  const losses: number[] = []
+  let firstStep = 0
+  let total = 0
+  let redraw = 0
   let selected = 0
   let live = true
   let following = true
   let timer: number | undefined
   let pending = ''
 
-  function show(index: number) {
-    const frame = frames[index]
-    selected = index
-    slider.value = String(frame.step)
-    slider.setAttribute('aria-valuetext', 'Step ' + frame.step)
-    step.textContent = 'Step ' + frame.step + ' / ' + frame.steps
-    loss.textContent = 'Mean loss ' + frame.losses[frame.step].toExponential(2)
-    diagram.innerHTML = frame.diagram
-    void draw(chart, frame).catch((error: unknown) => {
+  function draw() {
+    redraw = 0
+    const axis = { gridcolor: '#ded6cb', zeroline: false }
+    void Plotly.react(
+      chart,
+      [
+        {
+          x0: firstStep,
+          dx: 1,
+          y: losses.slice(0, selected + 1),
+          mode: 'lines+markers',
+          line: { color: '#206844', width: 2.5 },
+          marker: { size: 3 },
+          hovertemplate: 'Step %{x}<br>Loss %{y:.4e}<extra></extra>',
+        },
+      ],
+      {
+        height: 320,
+        uirevision: 1,
+        margin: { t: 14, b: 44, l: 64, r: 18 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        font: { family: 'system-ui', size: 12, color: '#342c26' },
+        hovermode: 'x',
+        xaxis: { ...axis, range: [0, total], title: { text: 'Training step', standoff: 8 } },
+        yaxis: { ...axis, type: 'log', exponentformat: 'power', title: { text: 'Mean squared error', standoff: 8 } },
+      },
+      { responsive: true, displayModeBar: false },
+    ).catch((error: unknown) => {
       if (panel.isConnected) print('Chart failed. ' + String(error) + '\n')
     })
+  }
+
+  function show(index: number) {
+    selected = index
+    const current = firstStep + index
+    slider.value = String(current)
+    slider.setAttribute('aria-valuetext', 'Step ' + current)
+    step.textContent = 'Step ' + current + ' / ' + total
+    loss.textContent = 'Loss ' + losses[index].toExponential(3)
+    if (!redraw) redraw = requestAnimationFrame(draw)
   }
 
   function updateControl() {
     if (live) control.textContent = following ? 'Pause view' : 'Follow live'
     else if (timer !== undefined) control.textContent = 'Pause'
-    else control.textContent = selected === frames.length - 1 ? 'Replay' : 'Play'
+    else control.textContent = selected === losses.length - 1 ? 'Replay' : 'Play'
   }
 
   function pause() {
@@ -166,47 +83,50 @@ export function createTraining(output: HTMLElement, print: (text: string) => voi
   }
 
   slider.oninput = () => {
-    const value = slider.valueAsNumber
-    show(
-      Math.max(
-        0,
-        frames.findLastIndex((frame) => frame.step <= value),
-      ),
-    )
+    show(Math.min(slider.valueAsNumber - firstStep, losses.length - 1))
     pause()
   }
   control.onclick = () => {
     if (live) {
       following = !following
-      if (following) show(frames.length - 1)
+      if (following) show(losses.length - 1)
     } else if (timer !== undefined) {
       pause()
     } else {
-      if (selected === frames.length - 1) show(0)
+      if (selected === losses.length - 1) show(0)
       timer = window.setInterval(() => {
         show(selected + 1)
-        if (selected === frames.length - 1) pause()
-      }, 100)
+        if (selected === losses.length - 1) pause()
+      }, 20)
     }
     updateControl()
   }
 
   function line(text: string) {
-    if (!text.startsWith('@autograd ')) return print(text)
-    try {
-      const frame = parseFrame(text.slice(10))
-      if (frames.length === 0) {
-        slider.min = String(frame.step)
-        output.append(panel)
-      } else if (frame.step <= frames[frames.length - 1].step) throw new Error('Steps must increase')
-      frames.push(frame)
-      slider.max = String(frame.steps)
-      if (frames.length === 2) slider.step = String(frame.step - frames[0].step)
-      if (following) show(frames.length - 1)
-      updateControl()
-    } catch (error) {
-      print('Cannot display training progress. ' + String(error) + '\n')
+    if (!text.startsWith('@loss ')) return print(text)
+    const fields = text.trim().split(/\s+/)
+    const [current, steps, value] = fields.slice(1).map(Number)
+    if (
+      fields.length !== 4 ||
+      !Number.isSafeInteger(current) ||
+      !Number.isSafeInteger(steps) ||
+      current < 0 ||
+      current > steps ||
+      !Number.isFinite(value) ||
+      value < 0
+    )
+      return print(text)
+    if (!losses.length) {
+      firstStep = current
+      total = steps
+      slider.min = String(firstStep)
+      slider.max = String(total)
+      output.append(panel)
     }
+    if (current !== firstStep + losses.length || steps !== total) return print(text)
+    losses.push(value)
+    if (following) show(losses.length - 1)
+    updateControl()
   }
 
   return {
@@ -219,12 +139,14 @@ export function createTraining(output: HTMLElement, print: (text: string) => voi
       if (pending) line(pending)
       pending = ''
       live = false
-      control.disabled = frames.length < 2
+      control.disabled = losses.length < 2
       updateControl()
     },
     clear() {
       pause()
-      frames.length = 0
+      cancelAnimationFrame(redraw)
+      redraw = 0
+      losses.length = 0
       following = true
       if (panel.isConnected) Plotly.purge(chart)
     },

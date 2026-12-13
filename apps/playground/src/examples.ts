@@ -83,5 +83,5 @@ for step in range(12):
 print(f"\\nLearned weight: {weight.item():.3f}")
 `,
   },
-  { id: 'autograd', label: 'PyTorch · Visual autograd', source: autograd },
+  { id: 'autograd', label: 'PyTorch · Training loss', source: autograd },
 ]
