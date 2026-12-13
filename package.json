@@ -12,6 +12,7 @@
     "test": "vitest run && python3.14 -B packages/pywell/__tests__/unit/test_metadata.py",
     "test:browser": "pnpm build && bun scripts/browser.ts && bun scripts/environment.ts && bun scripts/offline.ts",
     "test:pack": "pnpm --filter pywell build && bun scripts/pack.ts",
+    "mirror": "bun scripts/mirror.ts",
     "measure:runtime": "pnpm --filter pywell build && bun scripts/runtime.ts",
     "measure:startup": "pnpm --filter pywell build && bun scripts/benchmark.ts"
   },

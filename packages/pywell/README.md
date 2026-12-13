@@ -88,7 +88,7 @@ For a project, pass the text of its `pyproject.toml` to `installProject`. It che
 
 [Micropip](https://micropip.pyodide.org/) resolves requirements in the active interpreter. Use pure Python wheels or native wheels built for that interpreter's WebAssembly ABI. Linux wheels, native builds from source, and uv lockfiles are unsupported. Reset before changing an already loaded version. Installing a package can execute third-party code.
 
-Execution and type checking target Python 3.14. The interpreter, NumPy, Matplotlib and experimental CPU build of Torch 2.13 download on demand. To self-host, set `indexURL` to a mirror of Pyodide 314.0.2 and `torchURL` to a mirror of the pinned Torch wheel. Use absolute or root-relative URLs. The worker rejects indexes for other Python minor versions or WebAssembly ABIs.
+Execution and type checking target Python 3.14. The interpreter, NumPy, Matplotlib and experimental CPU build of Torch 2.13 download on demand. To self-host, set `indexURL` to a mirror of Pyodide 314.0.2 and `torchURL` to a mirror of the pinned Torch wheel. Use absolute or root-relative URLs. The repository's [mirror script](../../README.md#host-the-runtime-yourself) prepares a directory with only the packages you name. The worker rejects indexes for other Python minor versions or WebAssembly ABIs.
 
 ## Rerun offline
 

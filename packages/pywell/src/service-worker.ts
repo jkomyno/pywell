@@ -1,4 +1,4 @@
-import { defaultTorch, distributionURL, withTorch } from './distribution.js'
+import { defaultTorch, distributionURL, runtimeFiles, withTorch } from './distribution.js'
 
 export interface OfflineOptions {
   /** Identifies the build. Each value has its own app cache. */
@@ -14,8 +14,6 @@ export interface OfflineOptions {
   indexURL?: string
   torchURL?: string
 }
-
-const runtimeFiles = ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json']
 
 /**
  * Cache one app build and its pinned Python packages. Call this once, at the top level of a service worker.

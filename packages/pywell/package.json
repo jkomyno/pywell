@@ -1,6 +1,6 @@
 {
   "name": "pywell",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "license": "MIT",
   "description": "Run and type-check Python in browser workers",

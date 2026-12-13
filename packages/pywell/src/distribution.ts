@@ -5,6 +5,14 @@ export const pythonVersion = '3.14'
 const defaultIndex = 'https://cdn.jsdelivr.net/pyodide/v314.0.2/full/'
 export const defaultTorch: string =
   'https://mmtftr.github.io/pyodide-pytorch/runtime/torch-2.13.0+pyodide314.0.2.r7-cp314-cp314-pyemscripten_2026_0_wasm32.whl'
+/** Files that the Python worker loads before any package. */
+export const runtimeFiles: readonly string[] = [
+  'pyodide.mjs',
+  'pyodide.asm.mjs',
+  'pyodide.asm.wasm',
+  'python_stdlib.zip',
+  'pyodide-lock.json',
+]
 
 export function distributionURL(path: string = defaultIndex, base?: string): string {
   return new URL(path.endsWith('/') ? path : path + '/', base).href
@@ -26,7 +34,8 @@ function normalize(name: string): string {
   return name.replace(/[-_.]+/g, '-').toLowerCase()
 }
 
-function closure(index: Lockfile, names: readonly string[]): string[] {
+/** Index keys of the named packages and everything they depend on. */
+export function closure(index: Lockfile, names: readonly string[]): string[] {
   const keys = new Set(names.map(normalize))
   // A Set also visits entries added during iteration.
   for (const key of keys) {

@@ -6,4 +6,6 @@ Run Python in a dedicated terminable worker, separate from editor analysis. Keep
 
 Keep unit tests deterministic in `__tests__/unit`. Run `pnpm lint:ci`, `pnpm typecheck`, `pnpm test` and `pnpm build`. For runtime, browser, or packaging changes also run `pnpm test:browser` and `pnpm test:pack`. The browser checks require Chrome and live package hosts.
 
+`pnpm test:browser` ends with the offline check. After changing only the service worker or its build step, run `pnpm build && bun scripts/offline.ts`. After changing `scripts/mirror.ts`, the Pyodide version or the Torch pin, run `pnpm mirror dist/mirror numpy torch` twice. The second run must print the same path without downloading. Then run Python in Chrome with that directory as `indexURL`. Never commit a mirror.
+
 Run `pnpm measure:runtime` after changing the default package index or import loading. It checks for eager downloads and reports cumulative resource sizes in Chrome.
