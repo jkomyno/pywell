@@ -101,3 +101,16 @@ it('correlates concurrent queries, recovers from startup errors and closes pendi
   await expect(retry).rejects.toThrow('closed')
   await expect(analyzer.check('pass')).rejects.toThrow('closed')
 })
+
+it('retires a worker returned by a factory that closed the analyzer', async () => {
+  const worker = new AnalysisWorker()
+  const analyzer = createAnalyzer({
+    createWorker() {
+      analyzer.close()
+      return worker
+    },
+  })
+  await expect(analyzer.check('pass')).rejects.toThrow('closed')
+  expect(worker.stopped).toBe(true)
+  expect(worker.requests).toEqual([])
+})

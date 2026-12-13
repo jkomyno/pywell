@@ -42,6 +42,10 @@ export function createAnalyzer({ createWorker = defaultWorker, files, python }: 
 
   function start(): Worker {
     const target = createWorker()
+    if (closed) {
+      target.terminate()
+      throw new Error('Analyzer is closed')
+    }
     target.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
       if (target !== worker) return
       if (data.type === 'error' && data.fatal) return stop(data.message)
