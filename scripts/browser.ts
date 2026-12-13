@@ -1,0 +1,88 @@
+// Exercise the built consumer, including Vite's nested worker and Wasm URLs.
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+
+const dist = join(import.meta.dir, '../apps/playground/dist')
+const server = Bun.serve({
+  hostname: '127.0.0.1',
+  port: 0,
+  async fetch(request) {
+    const path = new URL(request.url).pathname
+    const file = Bun.file(join(dist, path === '/' ? 'index.html' : path))
+    return (await file.exists()) ? new Response(file) : new Response(null, { status: 404 })
+  },
+})
+
+try {
+  await using view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 850 })
+  const evaluate = (code: string) => view.evaluate(`(()=>{${code}})()`)
+  async function wait(condition: string, timeout = 15000) {
+    const end = Date.now() + timeout
+    while (Date.now() < end) {
+      if (await view.evaluate(condition)) return
+      await Bun.sleep(100)
+    }
+    throw new Error(
+      `Timed out waiting for ${condition}. ${await view.evaluate('document.body.innerText.slice(-1000)')}`,
+    )
+  }
+  async function select(id: string, value: string) {
+    await evaluate(
+      `const input=document.getElementById('${id}'); input.value='${value}'; input.dispatchEvent(new Event('change'))`,
+    )
+  }
+  async function edit(text: string) {
+    await evaluate(
+      `const doc=document.querySelector('.cm-content');doc.focus();document.execCommand('selectAll');document.execCommand('insertText',false,${JSON.stringify(text)})`,
+    )
+    await wait(`document.querySelector('.cm-content').textContent.includes(${JSON.stringify(text.split('\n')[0])})`)
+  }
+  async function run(expect: RegExp, button = 'run') {
+    await view.click('#' + button)
+    await wait("['success','error'].includes(document.getElementById('status').dataset.state)", 130000)
+    const output = await view.evaluate<string>("document.getElementById('output').innerText")
+    assert.equal(await view.evaluate("document.getElementById('status').dataset.state"), 'success', output)
+    assert.match(output, expect)
+  }
+  await view.navigate(server.url.href)
+  await wait("document.querySelector('#checks')?.dataset.state==='ready'")
+  await run(/Average: 17\.6°C/)
+  await select('example', 'error')
+  await wait("document.querySelector('#checks').dataset.state==='issues'")
+  await view.click('#checks')
+  await wait("document.querySelector('.cm-panel-lint')?.innerText.includes('int')")
+  await edit('number = 42\nprint(number)')
+  await wait("document.querySelector('#checks').dataset.state==='ready'")
+  await evaluate(
+    `const node=document.querySelector('.cm-content');node.focus();getSelection().collapse(node.querySelector('.cm-line').firstChild.firstChild,1)`,
+  )
+  await Bun.sleep(100)
+  await view.click('#inspect')
+  await wait("document.querySelector('.type-info')?.textContent.includes('42')")
+  console.log('Verified Python output, live diagnostics and inferred type')
+  await select('example', 'packages')
+  await run(/2.5 million/)
+  await wait("document.querySelector('#checks').dataset.state==='ready'")
+  await evaluate("document.getElementById('requirement').value='emoji==2.14.1'")
+  await run(/Installed emoji==2.14.1/, 'install')
+  await edit("import emoji\nprint(emoji.emojize(':thumbs_up:'))")
+  await run(/👍/)
+  console.log('Verified PEP 723, editor package resolution and manual installation')
+  await select('example', 'plot')
+  await run(/^[\s]*$/)
+  await wait("document.querySelector('#output img')?.naturalWidth > 0")
+  await select('example', 'torch')
+  await run(/Learned weight: 2\.99[0-9]|Learned weight: 3\.000/)
+  console.log('Verified Matplotlib and Torch training')
+  await edit('while True: pass')
+  await view.click('#run')
+  await wait("document.querySelector('#status').textContent.includes('Running Python')")
+  await view.click('#run')
+  await wait("document.querySelector('#status').textContent.includes('Stopped')")
+  await select('python', '3.15')
+  await edit('import sys, numpy\nprint(sys.version_info.minor, numpy.__version__)')
+  await run(/15 2\.5\.5/)
+  console.log('Verified termination, Python 3.15 and NumPy')
+} finally {
+  server.stop(true)
+}
