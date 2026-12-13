@@ -105,4 +105,73 @@ describe('createPythonSession', () => {
     }
     session.close()
   })
+
+  it('times only the active job and replaces the interpreter after a timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const first = new TestWorker()
+      const second = new TestWorker()
+      const session = createPythonSession({
+        createWorker: vi.fn(() => second).mockReturnValueOnce(first),
+        timeoutMs: 80,
+      })
+      const install = session.install(['numpy'])
+      const run = session.run('while True: pass')
+      const pending = session.run('import numpy')
+      vi.advanceTimersByTime(79)
+      first.send({ id: first.requests[0].id, type: 'done' })
+      await install
+      vi.advanceTimersByTime(79)
+      expect(first.terminate).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      await expect(run).rejects.toMatchObject({ name: 'TimeoutError' })
+      await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
+      expect(first.requests).toHaveLength(2)
+      expect(first.terminate).toHaveBeenCalledOnce()
+
+      const next = session.run('print(1)')
+      second.send({ id: second.requests[0].id, type: 'done' })
+      await next
+      vi.advanceTimersByTime(80)
+      expect(second.terminate).not.toHaveBeenCalled()
+      session.close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('can retry when worker creation or posting a message fails', async () => {
+    const broken = new TestWorker()
+    const worker = new TestWorker()
+    broken.postMessage = () => {
+      throw new Error('post failed')
+    }
+    const createWorker = vi
+      .fn(() => worker)
+      .mockImplementationOnce(() => {
+        throw new Error('startup failed')
+      })
+      .mockReturnValueOnce(broken)
+    const session = createPythonSession({ createWorker })
+    await expect(session.run('pass')).rejects.toThrow('startup failed')
+    await expect(session.run('pass')).rejects.toThrow('post failed')
+    expect(broken.terminate).toHaveBeenCalledOnce()
+    const retry = session.run('pass')
+    worker.send({ id: worker.requests[0].id, type: 'done' })
+    await retry
+    session.close()
+  })
+
+  it('never executes submitted source if the worker factory closes the session', async () => {
+    const worker = new TestWorker()
+    const session = createPythonSession({
+      createWorker() {
+        session.close()
+        return worker
+      },
+    })
+    await expect(session.run('pass')).rejects.toThrow(/closed/)
+    expect(worker.requests).toHaveLength(0)
+    expect(worker.terminate).toHaveBeenCalledOnce()
+  })
 })

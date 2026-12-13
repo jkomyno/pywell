@@ -98,13 +98,18 @@ export function createPythonSession(options: PythonSessionOptions = {}): PythonS
     const job = queue[0]
     if (!job) return
     try {
-      worker ??= start()
+      if (!worker) {
+        const target = start()
+        // A host worker factory can reset or close the session before it returns.
+        if (queue[0] !== job) return target.terminate()
+        worker = target
+      }
       timer = setTimeout(() => {
         stop(new DOMException(`Python ${job.request.type} timed out after ${timeoutMs} ms`, 'TimeoutError'))
       }, timeoutMs)
       worker.postMessage(job.request)
     } catch (error) {
-      stop(error instanceof Error ? error : new Error(String(error)))
+      if (queue[0] === job) stop(error instanceof Error ? error : new Error(String(error)))
     }
   }
 
